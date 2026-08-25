@@ -30,6 +30,72 @@
   IP's own GUI parameters expose, that is a signal to wrap the IP in a small hand-written adapter
   module rather than editing generated IP sources.
 
+
+## Discovering valid parameter names and ranges — read `component.xml`, do not guess
+
+Every catalog IP ships its parameter contract in the installed
+`$XILINX_VIVADO/data/ip/xilinx/<ip>_v<maj>_<min>/component.xml`. Read it BEFORE authoring
+`create_ip`/IP-Integrator Tcl, because guessing a parameter name costs a full project-build
+iteration:
+
+```sh
+# names
+grep -oE 'PARAM_VALUE\.[A-Za-z_0-9]+' .../<ip>/component.xml | sort -u
+# range of one parameter
+grep 'spirit:id="PARAM_VALUE.<Name>"' .../<ip>/component.xml     # spirit:minimum / spirit:maximum
+# allowed values of an enumerated parameter (follow its spirit:choiceRef)
+grep -oE '<spirit:enumeration>[^<]*</spirit:enumeration>' .../<ip>/component.xml | sort -u
+```
+
+Three traps this defends against:
+
+- **A wrong parameter name is a CRITICAL WARNING, not an error.**
+  `[BD 41-1276] Cannot set the parameter <X> on /<cell>. Parameter does not exist` does not stop the
+  run. The build limps on with the parameter at its default and then fails somewhere confusing —
+  typically a missing port, because the port you were trying to enable was never created. Grep build
+  logs for `41-1276` explicitly; do not rely on the run failing at the real cause.
+- **The user-facing parameter name is not the HDL generic.** `component.xml` lists both the GUI/Tcl
+  parameter and the underlying `C_`-prefixed generic (e.g. a synchronous-clear control appears as
+  the settable `SCLR` alongside the informational `C_HAS_SCLR`). Set the former. Port names commonly
+  match the settable parameter name, which is a useful cross-check.
+- **An advertised min/max can be superseded by mode-dependent validation.** `spirit:maximum` is the
+  envelope across all configurations, not the limit in yours. Worked example: DDS Compiler v6.0
+  advertises `Phase_Width` max 48, but in a `SIN_COS_LUT_only` configuration the accepted range is
+  `(3,16)` with `Noise_Shaping` at `Auto`/`None`, and 24 with `Taylor_Series_Corrected` — the
+  validator reports `[IP_Flow 19-3458] Value '20' is out of the range (3,16)` only once the cell is
+  actually elaborated. Where a parameter has a quality/precision consequence, probe the real limit in
+  a throwaway build rather than assuming the advertised one.
+
+**Related design point:** an IP's internal noise shaping / error correction can only act on
+information the IP receives. Precision discarded in fabric *upstream* of the IP (e.g. slicing a wide
+accumulator down before handing it to a LUT-based core) is gone, and no internal correction option
+recovers it. Push as many bits into the IP as its validator will accept, then let its correction work
+on the remainder.
+
+## IP Integrator connection typing — signedness propagates and must agree
+
+IPI validates the *type* of a connection, not just its width. `c_addsub` and similar arithmetic IP
+derive their output type from their input types, so:
+
+- Connecting a signed output to a port declared unsigned fails with
+  `[<ip>-311] <port>-DATA: Field property mismatch. Value mismatch for: integer signed`.
+- **A self-accumulator is the case that bites.** Feeding an adder's sum back to its own input closes
+  a loop through the type system: if the other operand is signed, the sum is signed, so the fed-back
+  input must be declared signed too. Declaring the accumulator's ports signed is a declaration
+  change only — two's-complement addition truncated to N bits is bit-identical whether the operands
+  are read as signed or unsigned, and for a phase/counter accumulator the truncation IS the intended
+  wrap.
+- Such a feedback loop is legal provided a register sits inside it (e.g. the IP's own output-register
+  latency ≥ 1); with zero latency it is a combinational loop and will be rejected later, in
+  synthesis, with a much less obvious message.
+
+**Also check for `C_CE_OVERRIDES_SCLR`-style priority parameters.** On `c_addsub` the synchronous
+clear may only take effect on a cycle where `CE` is asserted. In a design where `CE` is a slow clock
+enable (asserted 1 cycle in thousands), a clear pulsed by two back-to-back register writes lasts
+microseconds inside a much longer enable period and is missed almost every time — a silent
+functional failure with no build-time symptom. Either hold the clear longer than one full enable
+period, or drive it from logic that guarantees overlap.
+
 ## Checkpoints (`.dcp`)
 
 - A design checkpoint captures netlist + constraints + (if post-place/route) placement/routing at

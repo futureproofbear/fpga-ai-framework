@@ -103,6 +103,16 @@ puts "TIMING_MET -- bitstream written to $OUT/$TOP.bit"
 - For an IP-based design, `generate_target`/`synth_ip` the IP (or read its `.dcp`) before the
   top-level synth; and if a source edit doesn't reach the netlist, `reset_run` rather than assuming
   synthesis is broken — see `rules/oem/amd_vivado/ip_catalog_rules.md`.
+- **For an IP-Integrator/block-design flow, verify every IP parameter name and range against the
+  installed IP's `component.xml` before authoring the Tcl** — a wrong name is only a CRITICAL
+  WARNING (`[BD 41-1276]`), so the run continues with a default and fails later somewhere
+  unrelated, burning a full build iteration per guess. Advertised `spirit:maximum` values can also
+  be superseded by mode-dependent validation. See `rules/oem/amd_vivado/ip_catalog_rules.md`.
+- **Prefer a build-time parameter to a control register for any value the design constrains anyway.**
+  A constant folds into its consumer; a live register value keeps the arithmetic on the critical
+  path, and synthesis may land it on a synchronous-reset pin where it is easy to misread as a reset
+  problem. If the toolchain can share one parameter between the block design and the driver, use it
+  so the two cannot drift. See `rules/generic/timing-closure-basics.md`.
 - Parameterize `PART`, `TOP`, and the source globs at the top of the script; never hard-code an
   absolute machine-specific path into a script that goes in git.
 

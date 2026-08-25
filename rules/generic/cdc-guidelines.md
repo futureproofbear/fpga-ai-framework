@@ -71,6 +71,36 @@ second being the dangerous one.
 - A CDC linting/structural-analysis tool is the only thing that reliably catches the *structural*
   error (missing or wrong synchronizer). Treat its findings as design bugs, not advisories.
 
+
+## Prefer a clock enable to a derived slow clock — it removes the crossing entirely
+
+When a block must run at a rate slower than an available clock, the two options are not equal:
+
+- **Derived/divided clock** — creates a new clock domain, hence a real CDC, hence synchronisers,
+  constraints, and a lint finding if any of it is wrong. It also usually needs a clock buffer, and
+  most PLL/MMCM primitives have a lower frequency bound that a genuinely slow rate (kHz) falls below,
+  so the "clock" ends up being fabric-divided anyway — a gated clock with all the CDC cost and none
+  of the timing benefit.
+- **Clock enable in the existing domain** — one counter and an enable term. Everything stays in one
+  domain, so there is **no crossing to synchronise, constrain, or review**. Timing analysis stays
+  single-cycle and honest.
+
+Default to the clock enable whenever the slow block's data does not have to leave the fast domain.
+An integer-ratio rate (fast clock an exact multiple of the slow rate) makes the enable exact, with
+no accumulated phase error. Reserve a real derived clock for cases where downstream logic genuinely
+must be in a different domain (e.g. an external interface clock).
+
+**Corollary for review:** "this design has no CDC" is a claim worth checking against the clock list,
+not just asserted. A design built entirely on clock enables should show exactly one intra-clock
+group per physical clock in the timing report, and no inter-clock paths.
+
+**Corollary for timing:** logic gated by a slow enable is still analysed as single-cycle by default.
+The tool does not know the enable is rare. If such a path fails, a *correctly scoped* multicycle
+exception is legitimate — but only if the enable can never assert on consecutive cycles. Verify that
+from the enable generator's own logic (including every value its configuration registers can take)
+before writing the exception, because a configuration that makes the enable continuous silently
+invalidates it.
+
 See also: `.claude/skills/cdc-checker/` (the audit workflow), `hdl-style.md` (reset discipline),
 `timing-closure-basics.md` (constraint mechanics), and your OEM tier's constraint rules for
 vendor-specific syntax.

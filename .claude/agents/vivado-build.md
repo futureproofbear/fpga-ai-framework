@@ -30,6 +30,27 @@ Hard rules:
   - Also run `report_drc` before `write_bitstream` — unplaced logic, unrouted nets, or an unset
     clock can all coexist with a "timing met" report if the design didn't fully route; a clean DRC
     is a separate, necessary check, not implied by a clean timing report.
+- **A wrapper's exit status is not the gate.** When the flow runs behind `make`, a shell/PowerShell
+  script, or a CI step, that wrapper's exit code reflects whether *the tool ran*, not whether timing
+  closed: `write_bitstream` returns success on a timing-failing design, so the wrapper returns 0 and
+  a chained `&&`/`if ($?)` proceeds happily. Never report success from an exit code. Parse the
+  timing report every time, including (especially) when the wrapper says the build succeeded. If you
+  are handed a build script that gates on exit status alone, say so — that script is not a gate.
+- **Read the VIOLATED paths, not the first paths in the report.**
+  `report_timing_summary -max_paths N` prints per-clock-group tables, and the paths it shows first
+  can all belong to a group that PASSED — reading them leads to confidently diagnosing the wrong
+  logic. Filter for the violations explicitly (`Slack (VIOLATED)`) and cross-check against the
+  intra/inter-clock summary table to see which clock owns the failure and how many endpoints fail.
+- **Attribute the violation before proposing a fix.** A failing path is not automatically in the
+  logic you just wrote. If a known-good reference design exists for the same part and constraint set
+  — a vendor example, or the last good build of this project — check whether IT closes timing. If
+  the reference is clean and yours is not, the violation is yours and the failing endpoints tell you
+  where. If the reference fails too, you are looking at inherited/boilerplate logic and the fix (or
+  the decision to accept it) is a different conversation. State which case you are in.
+- **Distinguish CRITICAL WARNINGs that are inherited from ones you introduced** the same way: many
+  vendor block designs emit a standing set (width-mismatch truncations on control registers, for
+  example). Diff against the reference build's log rather than triaging every warning from scratch,
+  and never silence one you have not attributed.
 - **Out-of-context (OOC) IP / stale checkpoint caching**: an XCI-based IP, or a manually swapped
   source file outside Vivado's own file-tracking, can be reused across `launch_runs` without
   re-synthesizing if Vivado doesn't detect the change. If a source edit doesn't seem to reach the

@@ -78,6 +78,29 @@ Corollary: do not report a timing margin hand-parsed from an intermediate file m
 the tool's own final timing analysis; intermediate numbers have, in practice, been off by orders of
 magnitude from the real result.
 
+
+## Runtime configurability has a timing cost — spend it deliberately
+
+A value held in a writable register is not free where a constant would have been. A constant folds
+into the logic that consumes it; a live register value does not, and the difference lands squarely on
+the critical path:
+
+- A **comparator against a constant** collapses to a few LUTs. The same comparator against a
+  register value keeps the full arithmetic — and if the consuming logic computes something like
+  `count < limit - 1`, the subtract stays in the path too.
+- Synthesis will happily place that combination on a **synchronous reset/clear pin** of the
+  registers it controls, which is easy to miss when reading a failing path: the endpoint looks like
+  a reset, not like arithmetic.
+
+Before making a parameter runtime-writable, ask what the knob actually buys. If the safe values are
+already constrained to a small set by the surrounding design, a **build-time parameter is strictly
+better**: it folds away, it removes a class of illegal runtime values, and it cannot drift out of
+sync with the logic that assumes it. Where the toolchain can share one parameter between the RTL/
+block design and the driver/firmware, use that mechanism so the two cannot disagree.
+
+Conversely, if the knob is genuinely needed, register the derived value (compute `limit - 1` once
+into a register) rather than recomputing it combinationally every cycle.
+
 See also: `hdl-style.md` (register outputs, pipeline discipline), `cdc-guidelines.md` (crossings and
 their exceptions), and your OEM tier's `timing_constraints.md` for vendor-specific constraint syntax
 and gate mechanics.
