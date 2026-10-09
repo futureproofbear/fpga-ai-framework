@@ -10,9 +10,9 @@ description: >-
 
 # smartdebug-active-probe
 
-Plans and interprets Microchip SmartDebug Active-Probe sessions for an FPGA fabric design. You
-cannot drive the SmartDebug GUI yourself — produce an exact probe list for the user to add/read,
-then decode what comes back.
+Plans, runs and interprets Microchip SmartDebug Active-Probe sessions for an FPGA fabric design.
+SmartDebug can be driven **headlessly from a Libero batch session** (below) — no GUI, no user in the
+loop. If that is not available, produce an exact probe list for the user to add/read, then decode.
 
 ## THE critical rule
 
@@ -31,6 +31,47 @@ SOME net — just not the one you think you're reading). So:
    netlist).
 3. Tell the user to launch SmartDebug FROM THAT project and confirm "design matches device" (no
    mismatch warning) before trusting any reading.
+
+## Running it headlessly (verified Libero SoC 2026.1, MPFS250T_ES, embedded FlashPro6)
+
+From the programmed project, in a Libero batch script (`libero.exe SCRIPT:run.tcl`):
+
+```tcl
+open_project -file {<project>.prjx}
+set_root -module {<TOP>::work}
+run_tool -name {GENERATEDEBUGDATA}                      ;# once per build; else SMARTDEBUG refuses
+run_tool -name {SMARTDEBUG} -script {probe.tcl}        ;# SmartDebug Tcl runs against the device
+close_project
+```
+
+`probe.tcl` (SmartDebug Tcl):
+
+```tcl
+select_active_probe -reset true
+if {[catch {select_active_probe -name {*inst/reg*}}]} { puts "MISS" }   ;# glob; a miss aborts the
+read_active_probe -value_type h -file {out.txt}                          ;# script unless caught
+```
+
+- Probe-point names look like `NET:INST/reg[3]:Q`; a glob on the register path (`*u_x/m_data*`)
+  matches. Synthesis renames/merges registers (`skid_data_Z`, constant bits dropped) — expect fewer
+  points than RTL bits and read the bus labels in the report.
+- `read_active_probe -file` writes per-bit `high`/`low` lines plus `Bus … value N'h…` summaries.
+- Inside a `{…}` Tcl argument a `$var` is NOT substituted — build file names with `[format …]`.
+- The FlashPro6 must be free (no OpenOCD); Libero reserves it for the session and releases it.
+
+## A snapshot only means something if the register HOLDS its value — verify with a control
+
+Active Probe reads the current flip-flop state. A pipeline register that reloads every idle cycle
+(e.g. a skid/register slice whose `m_data <= s_data` whenever its output is free, `valid` or not)
+shows the idle bus — typically all zeros — not the last transfer. Verified: probing the AR/R
+register slices of an AXI path after a burst returned all-zeros for the inbound path AND for an
+outbound path that had certainly just carried transfers. Before trusting a reading:
+
+- read a **positive control** in the same session — a register that must be non-zero (a released
+  reset synchroniser read `high`, proving the readout itself works) and a register on a path that
+  is known to have been exercised;
+- to observe a past transaction, add a small capture block that loads ONLY on the handshake
+  (`valid && ready`) plus counters, mark it `syn_preserve`, rebuild, then probe that.
 
 ## Procedure
 
