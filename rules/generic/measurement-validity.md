@@ -52,6 +52,16 @@ like a flawless result is the most dangerous kind.
 > residual). A result with no spread is a broken measurement until proven
 > otherwise.
 
+**5. A failed read came back as all-ones and passed a bit test.** A link-up check accepted a status
+register when "bit 29 is set" — and the configuration read that fetched it had failed, returning
+`0xFFFFFFFF`, in which every bit is set. The check reported the link up from a read that never
+happened. Many buses (PCI/PCIe config space above all) answer a failed or unclaimed read with
+all-ones rather than an error.
+
+> **Check:** before testing bits in a value read from hardware, reject the "no answer" pattern
+> (all-ones, or whatever that bus returns) explicitly, and prefer a field whose valid range excludes
+> it (a width or ID that cannot legitimately be all-ones).
+
 ## The general form
 
 Ask, before quoting a number:

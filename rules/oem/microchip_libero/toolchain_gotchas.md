@@ -69,6 +69,30 @@ symptom looks impossible, check here before assuming RTL/firmware is wrong; a go
   interfaces — check the actual ID width before assuming a source IP's full ID width survives the
   crossing.
 
+## PCIe root port (PF_PCIE + the bare-metal `pf_pcie` HAL driver)
+
+- **The ECAM base must be 256 MB-aligned.** `PF_PCIE_enumeration()` (and
+  `PF_PCIE_config_space_atr_table_init()`) program AXI-slave ATR table 0 as a 256 MB window
+  (`SIZE_256MB_TRANSLATE_TABLE_EN`) with translated address = the ECAM base, and the bridge forms
+  bus/dev/fn from the AXI address masked by the window size. A base that is only 128 MB-aligned
+  (e.g. `0xE8000000`) turns every "bus 0" config read into bus 0x80: every read returns all-ones,
+  enumeration finds nothing, and `ISTATUS_LOCAL` shows no ATR error. Verified 2026-10 on
+  MPFS250T_ES (Icicle Kit, PCIE_1 root port): at `0xE8000000` all-ones; the same window read at
+  `0xE0000000` returned the root port (11AA:1556, class 060400). The base also has to sit inside a
+  FIC window that reaches the PCIe AXI slave (FIC_1's 32-bit window `0xE000_0000`+ here).
+- **A PCIe APB that never returns PREADY hangs the hart beyond JTAG halt.** Symptom: the first
+  `pf_pcie` register access (an ATR table write) never completes; `arp_halt` then fails ("unable to
+  halt hart", the core is stuck in the load/store) and only a power cycle recovers. FIC resets and
+  clocks were released (MSS SYSREG check passed). The build that failed clocked FIC_3 PCLK and
+  `APB_S_PCLK` from a 12.5 MHz CCC output and drove `APB_S_PRESET_N` from a reset synchronised to
+  a different (100 MHz) clock; moving both to the reference design's arrangement — 50 MHz, with a
+  CORERESET_PF in that clock domain released by `DEVICE_INIT_DONE` / `FABRIC_POR_N` — made the
+  same access return at once. *Both changes were made together; which one is necessary is not
+  isolated.* Copy the reference's APB clock/reset when integrating PF_PCIE.
+- Probe the APB path before enumerating: a single read of the controller's `LTSSM_STATE`
+  (APB + `PCIEx_CRTL_PHY_ADDR_OFFSET` + 0x5C) over JTAG distinguishes "APB dead" (hangs) from
+  "link/enumeration problem" (returns).
+
 ## CoreFFT (Microchip hard IP)
 
 - CoreFFT's in-place mode has a documented slow-clock ratio ceiling relative to its main clock
