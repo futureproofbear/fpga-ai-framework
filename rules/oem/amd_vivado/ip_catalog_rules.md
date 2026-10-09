@@ -72,6 +72,27 @@ accumulator down before handing it to a LUT-based core) is gone, and no internal
 recovers it. Push as many bits into the IP as its validator will accept, then let its correction work
 on the remainder.
 
+## DDR4 MIG memory parts — the list is a CSV, and it names Micron modules only
+
+- **`list_property_value CONFIG.C0.DDR4_MemoryPart <ip>` returns an empty list** (verified Vivado
+  2023.2, DDR4 v2.2), so a script that checks "is part X offered?" with `lsearch` on it reports every
+  part as missing — a check that cannot pass. The authoritative table is
+  `$XILINX_VIVADO/data/ip/xilinx/mem_v1_4/csv/ddr4_sdram/memparts.csv` (part type, name, rank,
+  widths, timings); or simply `set_property` the part and read back whether it stuck.
+- **Set the memory type, part and `C0.DDR4_TimePeriod` in ONE `set_property -dict`.** Setting
+  `SODIMMs` alone fails validation against the default speed and the IP restores its previous
+  configuration ("Selected memory type is supported only for a memory device interface speed
+  between 938 and 1600").
+- **The SODIMM list holds Micron `MTA…` module numbers, not retail (e.g. Crucial `CT…`) ones.**
+  Match by organization — capacity, ranks, device width (x8/x16), data width, ECC — then check the
+  speed the controller picks. Read the device width from the module's own spec sheet or SPD — the
+  retail number does not state it plainly. Worked case: CT4G4SFS624A (spec: 4 GB, single rank, x16,
+  DDR4-2400, non-ECC) → `MTA4ATF51264HZ-2G6`
+  (the 2400 bin is not in the table) accepted at tCK 1111 ps from a 5555 ps input, CL 13 / CWL 12,
+  64-bit, no ECC, 32-bit AXI address. A part from a faster bin running well below both ratings is a
+  reasonable start; *whether it calibrates on the real module is not yet verified* — if it does
+  not, build a custom part from the module's SPD.
+
 ## IP Integrator connection typing — signedness propagates and must agree
 
 IPI validates the *type* of a connection, not just its width. `c_addsub` and similar arithmetic IP
