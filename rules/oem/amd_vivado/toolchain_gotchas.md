@@ -33,6 +33,42 @@ assuming RTL/firmware is wrong.
 - Out-of-context (OOC) IP synthesis runs independently of the top-level run — an OOC IP's own
   synthesis settings/constraints can silently diverge from what the top-level expects it to be if
   the IP is regenerated with different parameters and the OOC run isn't re-triggered.
+- **A block design's cells are OOC too — the top-level synthesis report is near-empty.** With the
+  default OOC-per-IP setting, every BD cell (including RTL module references) is a black box during
+  `synth_1`, so `report_utilization` on the top-level synthesis reads 0 LUT / 0 BRAM / 0 DSP for a
+  design that is in fact large. Real utilization and timing first appear after `opt_design` in
+  `impl_1`. A constraint file that names cells inside those cells must be implementation-only
+  (`USED_IN_SYNTHESIS false`), since the cells do not exist at top-level synthesis.
+
+## Licensing: node-locked FLEXid (USB dongle) on Windows
+
+- **FlexNet reads a FLEXid 9 dongle through `C:\Windows\System32\haspsrm_win64.dll`, not through
+  the Sentinel driver alone.** With the Sentinel runtime installed and the key enumerated and lit
+  (`aksusb` bound, `hasplms` running, the key visible to the Sentinel service), a missing
+  `haspsrm_win64.dll` makes FlexNet silently report no FLEXid: `lmutil lmhostid -flexid` prints
+  `""` and every checkout fails `-9,57` "Invalid host" — Vivado reports `[Common 17-345] A valid
+  license was not found`. Every FlexNet client on the machine (other vendors' tools included) fails
+  the same way, which points away from Vivado's own settings. Diagnosis that found it: a Process
+  Monitor trace of `lmhostid -flexid` shows `CreateFile ...\System32\haspsrm_win64.dll NAME NOT
+  FOUND`. Verified 2026-10 on Vivado 2023.2 (FlexNet 11.17 `lmutil`), Windows 11 25H2, Sentinel
+  Runtime 10.33 (`aksusb` 8.3): copying a Flexera-signed `haspsrm_win64.dll` (Sentinel LDK 7.50)
+  into System32 made `lmhostid -flexid` return the dongle's ID and `synth_design` check out.
+- **The dongle's FLEXid is its Sentinel HASP ID in hex.** The Sentinel admin service
+  (`http://localhost:1947`, data at `/_int_/tab_dev.html`) lists a FLEXid 9 key as a "Sentinel HL
+  Pro" with a decimal HASP ID; that ID in hex is the `FLEXID=9-xxxxxxxx` in the licence file. That
+  proves the hardware and driver are fine before anyone reinstalls drivers.
+- **Vivado's bundled `ids_lite/ISE/bin/nt64/FLEXId_Dongle_Driver_Installer.exe` (2019) does not
+  supply `haspsrm_win64.dll`** (its payload has the older `haspds_windows.dll`, a Sentinel runtime
+  and WibuKey drivers) and can finish "successfully" without installing anything when a newer
+  Sentinel runtime is present. The DLL comes from Flexera's `FLEXID9_Windows_*_x64` package, which
+  Flexera distributes through software vendors (ask AMD licensing, or copy it from a machine where
+  `lmhostid -flexid` works). Do not uninstall the Sentinel runtime to "fix" this: it removes
+  `aksusb.sys` and the key goes dark.
+- **`install_drivers.cmd` (cable drivers) reports "Must have admin privileges" when the real failure
+  is that it cannot find its own helper `.exe`.** It `cd`s into its subfolders and calls bare names
+  like `check_windrvr6.exe`, which `cmd` will not resolve from the current directory when the
+  environment sets `NoDefaultCurrentDirectoryInExePath` (some agent/automation shells do). Clear
+  that variable for the call.
 
 ## Debug cores (ILA/VIO)
 

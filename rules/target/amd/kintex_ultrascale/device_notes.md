@@ -22,6 +22,15 @@ fact (or a UltraScale+-targeted IP/example design) applies here without checking
   crosses between SLRs is a fundamentally more expensive path than an intra-SLR one and needs
   explicit pipelining/floorplanning attention; read UG949's SSI section before laying out a design
   that spans the device, and don't carry timing intuition from a monolithic part over to this one.
+  - **Measured: everything lands in the SLR that holds the hard IP and I/O.** A design with the
+    PCIe hard block (X0Y0), a DDR4 SODIMM MIG and all 8 used GTs in SLR0 (Vivado 2023.2, default
+    strategy) was placed **entirely in SLR0** — 46.6 % of SLR0's LUTs and 46.8 % of its BRAM, SLR1
+    empty — while the whole-device report read a comfortable 23 %. At 180/250 MHz it missed timing
+    with **90 % of the failing paths' delay in routing**, including 0–1-level reset and register
+    paths. Read the **per-SLR** table (`report_utilization`, "SLR CLB Logic and Dedicated Block
+    Utilization"), not the device total, and check the route share of failing paths before
+    restructuring logic. Moving a self-contained block to the empty SLR with a pblock plus
+    registered SLR crossings is the standard remedy; *not yet verified on this part.*
 - **Do not take the FPGA description printed in a multi-populate board's schematic title block as a
   description of YOUR part.** A carrier board drawn for several populate options typically carries
   ONE device description in the title block of every sheet — on the HTG-830 that description is a

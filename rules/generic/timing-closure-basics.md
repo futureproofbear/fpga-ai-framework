@@ -98,6 +98,17 @@ better**: it folds away, it removes a class of illegal runtime values, and it ca
 sync with the logic that assumes it. Where the toolchain can share one parameter between the RTL/
 block design and the driver/firmware, use that mechanism so the two cannot disagree.
 
+**A live per-element enable inside a linear (XOR) update stops it flattening.** A CRC/LFSR/parity
+update over N bits is linear, so with every input present synthesis collapses it to a shallow XOR
+tree no matter how the RTL loop is written. Gate each byte with a live `keep`/enable and every byte's
+step sits behind a mux on the previous step — the serial chain survives. Measured on an UltraScale
+-2 part (CRC-32, place + route at 250 MHz): keep tied to all-ones, 32 B/beat **+1.31 ns, 5 levels**
+and 64 B/beat **+1.10 ns, 5 levels**; the same module with `keep` a live port, 16 B/beat
+**−5.96 ns, 24 levels** and 64 B/beat **−38.1 ns, 96 levels**. Tie the enable to a constant where the
+bus is always full, and handle a partial last beat separately (zero-fill + length correction, or a
+narrow tail path). An out-of-context timing check of such a module must use the enable the real
+instances use — with the port left live it reports a failure the design does not have.
+
 Conversely, if the knob is genuinely needed, register the derived value (compute `limit - 1` once
 into a register) rather than recomputing it combinationally every cycle.
 
