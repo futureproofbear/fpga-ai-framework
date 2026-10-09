@@ -29,8 +29,12 @@ fact (or a UltraScale+-targeted IP/example design) applies here without checking
     with **90 % of the failing paths' delay in routing**, including 0–1-level reset and register
     paths. Read the **per-SLR** table (`report_utilization`, "SLR CLB Logic and Dedicated Block
     Utilization"), not the device total, and check the route share of failing paths before
-    restructuring logic. Moving a self-contained block to the empty SLR with a pblock plus
-    registered SLR crossings is the standard remedy; *not yet verified on this part.*
+    restructuring logic. The same design then **closed while still all in SLR0** (46.4 % LUT;
+    WNS +0.072 / WHS +0.016 at 180/250 MHz) after constraining its clock crossings, cutting the
+    13–15-level paths to ≤ 6, pipelining and fanout-limiting the resets, and running
+    `Performance_ExplorePostRoutePhysOpt` — so try those before floorplanning. The margin left is
+    thin; moving a self-contained block to the empty SLR (pblock plus registered SLR crossings) is
+    the next lever, *not yet verified on this part.*
 - **Do not take the FPGA description printed in a multi-populate board's schematic title block as a
   description of YOUR part.** A carrier board drawn for several populate options typically carries
   ONE device description in the title block of every sheet — on the HTG-830 that description is a
