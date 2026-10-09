@@ -18,6 +18,22 @@ symptom looks impossible, check here before assuming RTL/firmware is wrong; a go
   synthesized netlist, check whether the HDL core needs re-registering rather than assuming
   synthesis itself is broken.
 
+- **Synplify (Libero) prunes a register that drives nothing, whatever `syn_preserve` says.**
+  Debug/capture registers meant only for SmartDebug Active Probe vanish at compile time with
+  `@W: CL169 … Pruning unused register …`. Verified 2026-10 (Libero SoC 2026.1): both the
+  Verilog-2001 `(* syn_preserve = 1 *)` form and the comment-directive form
+  `reg [n:0] x /* synthesis syn_preserve = 1 */;` were pruned. What worked: give them a real load —
+  a registered XOR of all the debug bits driving a spare top-level output (a board LED). Check the
+  synthesis report for `CL169 … <name>` (and grep the `.vm` for the names) before spending a
+  place-and-route on a debug build.
+- **A rebuild that deletes the old project can fail on a Synplify symlink.** Synplify creates
+  symbolic links in `<project>/synthesis/` (e.g. `highrel.rpt -> synlog/report/highrel.rpt`) when
+  Windows allows it (Developer Mode or elevation). Tcl's `file delete -force <project>` then fails on
+  Windows with `error deleting ".../highrel.rpt": invalid argument`, leaving a half-deleted project
+  and a confusing "Unable to find project file" in the next step. Remove the tree with
+  `exec cmd.exe /c rmdir /s /q [file nativename $proj]` first, and refuse to continue if it still
+  exists. (Easily misread as a file lock — the file is a 0-byte ReparsePoint.)
+
 ## SmartDebug
 
 - **The SmartDebug design database must match the bitstream actually programmed on the board.**
