@@ -172,7 +172,7 @@ assuming RTL/firmware is wrong.
   xfft cores): a SAIF of the full real-data bench matched 6,928 of 580,156 routed nets (1 %), and
   `report_power` stays at Low confidence. Check "Design Nets Matched" before quoting a simulation-based
   power figure; with a low match the result is still a vectorless estimate steered by a few nets. A
-  post-synthesis functional/timing simulation SAIF is the way to raise the match rate.
+  post-synthesis functional/timing simulation SAIF should match far more nets -- *not yet tried here.*
 - **Zeroing register activity can hold register-driven resets asserted.** Setting the switching activity
   of a block's registers to 0 for an "idle" point also freezes active-low resets driven from registers,
   and `report_power` then models the logic as held in reset (Power 33-332 warnings). Re-apply
