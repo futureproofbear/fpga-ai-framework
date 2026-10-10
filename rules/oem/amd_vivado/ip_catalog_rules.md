@@ -117,6 +117,21 @@ microseconds inside a much longer enable period and is missed almost every time 
 functional failure with no build-time symptom. Either hold the clear longer than one full enable
 period, or drive it from logic that guarantees overlap.
 
+## FFT (xfft v9.1) block exponent: bind it by transform, never by a fixed delay
+
+In block-floating-point mode the core reports each transform's exponent (`BLK_EXP`) on the status /
+`m_axis_data_tuser` path, and that value does **not** arrive at a fixed offset from the first output data
+beat. With the output gapped -- back-to-back transforms, or downstream backpressure -- it can lag the
+first data beat. Logic that delays the data by a constant and pops the exponent at a fixed tap then reads
+an empty queue (X in simulation, a stale or wrong exponent in hardware) only under that traffic pattern:
+a single-transform bench, and hardware launched with idle gaps between transforms, both pass.
+Verified 2026-10 (Vivado 2023.2, xfft v9.1 pipelined streaming, BFP, behavioural simulation): a design
+delaying data 6 clocks and popping at tap 4 failed with an empty exponent queue on back-to-back pulses; the
+measured lag was 5 clocks / 2 beats after the first output beat. Fix that worked: capture `BLK_EXP` once
+per transform into a small queue and consume it on the transform's first beat, with the data delay sized
+well past the measured lag (16 clocks gave 11 of margin), and raise a sticky error if the queue is empty
+when the first beat arrives. Bench it with back-to-back transforms AND random output backpressure.
+
 ## Checkpoints (`.dcp`)
 
 - A design checkpoint captures netlist + constraints + (if post-place/route) placement/routing at
