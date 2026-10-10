@@ -113,6 +113,20 @@ assuming RTL/firmware is wrong.
   fail — the memory initialises to X, constant propagation folds the datapath
   away, and the design synthesises to near-zero resources. A resource report of
   0 DSP / 0 LUT for a real datapath means this, not an efficient design.
+- **In a project-mode build, a `.hex` added with `add_files` is FILE_TYPE `Unknown` and is NOT used.**
+  It sits in `sources_1` but is not handed to synthesis, and in particular not to the out-of-context
+  run of a block-design module reference (`create_bd_cell -type module`). Each `$readmemh` then logs
+  `CRITICAL WARNING: [Synth 8-4445] could not open $readmem data file` and the build carries on, timing
+  closes and the bitstream works — with zero-filled ROMs. A datapath that is only partly
+  ROM-dependent does not collapse to zero resources; it produces plausible, wrong output. Verified
+  2026-10 (Vivado 2023.2, xcku115): twiddle and halfband ROMs zero-filled gave a matched-filter
+  output with |corr| 0.2 against the model, while xsim (which finds the files in its work directory)
+  was exact. Fix that worked: `set_property FILE_TYPE {Memory File} [get_files $hexfiles]`, after which
+  the OOC run logs `INFO: [Synth 8-3876] $readmem data file '<f>' is read successfully` for each one.
+  Gate on positive evidence: promote the warning (`set_msg_config -id {Synth 8-4445} -new_severity
+  ERROR`), and after synthesis require the expected count of Synth 8-3876 lines across every
+  `*synth*/runme.log`, OOC runs included. The top-level `synth_1` log alone shows neither message,
+  because the module is a black box there.
 
 ## IP configuration limits are validated, and they bite late
 
