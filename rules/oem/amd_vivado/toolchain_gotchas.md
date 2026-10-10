@@ -164,6 +164,22 @@ assuming RTL/firmware is wrong.
   Without `glbl` elaboration fails with `'glbl' is not declared` pointing into
   the XPM source, which reads as an XPM bug and is not one.
 
+## Power estimation from simulation activity (SAIF)
+
+- **An RTL-simulation SAIF matches only a sliver of a DSP/BRAM-heavy netlist.** Registers are absorbed into
+  DSP48E2 and BRAM primitives, counters are replicated, and encrypted IP cores log only their ports, so the
+  RTL names mostly do not survive synthesis. Verified 2026-10 (Vivado 2023.2, xcku115, a datapath with 17
+  xfft cores): a SAIF of the full real-data bench matched 6,928 of 580,156 routed nets (1 %), and
+  `report_power` stays at Low confidence. Check "Design Nets Matched" before quoting a simulation-based
+  power figure; with a low match the result is still a vectorless estimate steered by a few nets. A
+  post-synthesis functional/timing simulation SAIF is the way to raise the match rate.
+- **Zeroing register activity can hold register-driven resets asserted.** Setting the switching activity
+  of a block's registers to 0 for an "idle" point also freezes active-low resets driven from registers,
+  and `report_power` then models the logic as held in reset (Power 33-332 warnings). Re-apply
+  `set_switching_activity -deassert_resets` as the LAST activity command before each `report_power`.
+- **The vectorless default is 12.5 % toggling everywhere, continuously.** For a pipeline that runs in
+  bursts it overstates the average; book processing as energy per job on top of an idle point instead.
+
 ## Asking what a part actually contains
 
 - **Resource counts live on the PART object and need no design open.** `get_parts <part>` works
