@@ -108,6 +108,35 @@ symptom looks impossible, check here before assuming RTL/firmware is wrong; a go
 - Probe the APB path before enumerating: a single read of the controller's `LTSSM_STATE`
   (APB + `PCIEx_CRTL_PHY_ADDR_OFFSET` + 0x5C) over JTAG distinguishes "APB dead" (hangs) from
   "link/enumeration problem" (returns).
+- **In root-port mode the root port's own BAR0/1 is the bridge register window, not the inbound DMA
+  window.** PolarFire PCIe UG (DS50003188K, p. 17): requests that hit BAR0/1 "are routed to the
+  bridge configuration space"; only requests that miss it reach the PCIe-to-AXI ATR tables.
+  `PF_PCIE_master_atr_table_init()` sizes that BAR from `cfg->bar_size` (bridge `PCIE_BAR_01_DW0`),
+  and the BAR sits at bus address 0 after reset. Pass the window size there — e.g. 2 GB for a
+  bus-0 inbound window — and every inbound DMA read returns the bridge's registers instead of
+  memory: a successful completion (no UR, no `ISTATUS_LOCAL` P_ATR error, nothing on the AXI master),
+  data = the bridge's registers (bus `0x18000000` returned register offset 0 onward, one register per
+  4 B through a 4 KB burst), and the same data whether ATR table 0 is enabled, disabled or remapped. Verified 2026-10 on MPFS250T_ES (Icicle Kit, PCIE_1 root port,
+  Xilinx endpoint mastering reads): an endpoint-side ILA showed `GEN_SETTINGS` (+0x80) and
+  `PCIE_BAR_01_DW0/1` (+0xE4/E8) at their offsets in the DMA data. Fix that worked: `bar_size` =
+  16 KB, then write the root port's config-space BAR0/BAR1 (ECAM bus 0, 0x10/0x14) to a bus address
+  outside the inbound window and read it back. Moving the BAR is not enough if it still covers the
+  DMA addresses. Microchip's Linux driver (`pcie-microchip-host.c`) sets only the inbound tables
+  and never sizes this BAR.
+- **`PF_PCIE_config_space_read()/_write()` are plain loads/stores into the ECAM window.** They do not
+  switch outbound ATR table 0 to config TLPs; `PF_PCIE_enumeration()` and `PF_PCIE_allocate_memory()`
+  switch it internally and switch it back to memory TLPs on return. Called on their own afterwards,
+  they issue memory reads/writes to the ECAM bus address: the write is lost, and the read gets an
+  Unsupported Request that the bridge returns as varying garbage (not all-ones — so an all-ones
+  check does not catch it). The root port then shows "received master abort" in Secondary Status.
+  Wrap them in `PF_PCIE_config_space_atr_table_init()` / `_terminate()`. Verified 2026-10 on the same
+  board: the endpoint device ID read as `c2ca`/`e9e7` on successive boots; wrapped, it read the
+  configured `8038`.
+- **Read only the PCIESS APB offsets the driver headers define.** A JTAG sweep of the PCIe APB space
+  hung at `APB base + 0x03004000` (the APB never returned and the hart stayed busy in the debug
+  access; Ethernet on the same MSS went down; a power cycle was the only recovery), while
+  `+0x03000000`–`+0x03003FFF` read normally. Observed once, 2026-10, MPFS250T_ES; offsets that are not
+  in `pf_pcie_regs.h` are the likely trigger.
 
 ## CoreFFT (Microchip hard IP)
 
