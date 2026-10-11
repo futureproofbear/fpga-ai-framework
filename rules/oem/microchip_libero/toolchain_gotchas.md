@@ -106,6 +106,21 @@ symptom looks impossible, check here before assuming RTL/firmware is wrong; a go
   interfaces — check the actual ID width before assuming a source IP's full ID width survives the
   crossing.
 
+## MSS Ethernet MAC (bare-metal `mss_ethernet_mac` driver)
+
+- **Never service the MAC (`generic_mac_irq_handler`, or a poll loop that calls it) from inside the RX
+  callback.** The handler processes RX before it reaps TX, so a reply sent from the RX callback that waits
+  for TX completion by servicing the MAC re-enters the RX callback for the next frame -- unboundedly while
+  frames keep arriving (a host that resends on every reply sustains it). Verified 2026-10 on MPFS250T_ES
+  (Icicle, GEM1, hart-local 8 KB stack): the stack held the same rx_dispatch -> PLIC_mac1 IRQ handler ->
+  generic_mac_irq_handler -> rx callback frames 106 times (304 B each), overran the stack by ~32 KB into the
+  driver's own `g_mac1` state, overwrote `queue[0].transmit_q_ptr` with a packet pointer, and the next TX store
+  trapped (mcause 7, misaligned). In the TX wait, reap TX only; guard the RX path with a busy flag.
+- **The HAL machine trap handler spins forever on any exception and records nothing.** A hart that traps
+  just goes silent (here: the network). Read `mcause`/`mepc`/`mtval`/`sp` over JTAG through another hart's
+  OpenOCD session BEFORE power-cycling -- the stack and the corrupted state are the evidence -- and add a
+  crash record (write the trap CSRs to a fixed DDR address before spinning) plus a stack canary.
+
 ## PCIe root port (PF_PCIE + the bare-metal `pf_pcie` HAL driver)
 
 - **The ECAM base must be 256 MB-aligned.** `PF_PCIE_enumeration()` (and
