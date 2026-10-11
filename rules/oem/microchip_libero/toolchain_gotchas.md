@@ -87,10 +87,21 @@ symptom looks impossible, check here before assuming RTL/firmware is wrong; a go
 
 ## FIC / interconnect architecture (general MSS characteristics)
 
-- PolarFire SoC's Fabric Interface Controllers (FICs) connecting the MSS to fabric are commonly
-  documented as **non-coherent** with the MSS's own cache hierarchy on at least some paths — treat
-  non-coherence as the default expectation and confirm which paths are coherent from the MSS
-  configuration rather than assuming.
+- **Which FIC path a fabric master's DMA takes decides coherence.** Per the MSS TRM (DS60001702S, §3.11.9,
+  Tables 3-33/3-35, Table 6-1): fabric masters on FIC_0/FIC_1 addressing the CACHED DDR windows
+  (0x8000_0000-0xBFFF_FFFF, 0x10_0000_0000-0x13_FFFF_FFFF) enter the core complex through the L2 **front port**
+  (switch slave S8), which is covered by the L2 directory coherence and allocates in the ways enabled by the
+  front-port way masks; **FIC_2 "is only used to access non-cached DDR"** (S7 -> Seg1), and reaches only what
+  the SEG1 registers map (a build with SEG1_2 = 0x80007FB0 and SEG1_3 size 0 reaches just physical
+  0x7000_0000-0x7FFF_FFFF). Verified 2026-10 from the TRM text (its memory-map table extraction was one row
+  off -- use the prose). *Provisional until a silicon coherence test (CPU writes without flush, fabric reads;
+  fabric overwrites CPU-cached lines, CPU re-reads) confirms the cached path is coherent in practice;* treat
+  any non-cached path as non-coherent and flush explicitly.
+- **The bare-metal HAL `flush_l2_cache()` does not flush the L2** (mpfs_hal `mss_l2_cache.c`, as shipped in the
+  Icicle examples used here): it writes the loop index (0 .. WAY_ENABLE) to the per-hart WayMask register
+  instead of `1 << way`, so the first pass writes an illegal mask of 0 and the high ways are never isolated
+  and displaced. Code fact (read 2026-10); not yet shown on silicon with a negative control. Do not rely on
+  it for a non-cached DMA handoff -- loop `1 << way` over every enabled way, or use the L2 Flush64 register.
 - FIC AXI-ID width has been observed to be narrower than a full AXI ID field on at least some FIC
   interfaces — check the actual ID width before assuming a source IP's full ID width survives the
   crossing.
