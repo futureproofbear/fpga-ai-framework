@@ -67,6 +67,25 @@ mpfs-disco-kit, mpfs-icicle-kit, mpfs-icicle-kit-es, mpfs-video-kit, polarberry)
   therefore not be restartable this way. A design needing one hart to survive another's fault must
   provide its own mechanism (a supervising hart, or a hardware per-hart reset if the MSS offers one
   — not checked here) rather than assume HSS's watchdog service gives it.
+- **There is no hardware per-hart reset to fall back on.** The U54 watchdogs (1–4) cannot reset
+  anything themselves — they only set status/interrupts; watchdog 0 (E51) always resets the SoC
+  (Zephyr MSS watchdog driver review, zephyrproject-rtos/zephyr PR #115679). SYSREG's reset sources
+  (`mss_sysreg.h` `RESET_SR_*`) are all MSS/CPU-complex-wide. **(source/doc)** So no core can
+  force-reset a single U54 that is hard-hung with interrupts off; only a full SoC reset reaches it.
+- **(board, MPFS095T Discovery Kit, 2026-10-11)** A cooperative per-hart restart works without
+  HSS: hart A keeps a heartbeat in a shared L2-LIM word; hart B (supervisor) raises hart A's
+  `CLINT->MSIP[A]` when it goes stale; hart A keeps `mie.MSIP` + `mstatus.MIE` set and its software
+  interrupt handler restarts its own loop on a fresh stack. Measured: soft hang (interrupts on)
+  detected in 524 ms and recovered with the supervisor hart never missing a heartbeat and no SoC
+  reboot (2 runs, `skip-opensbi` bare-metal payloads). Hard hang (interrupts off): MSIP is ignored,
+  as expected. Note the Microchip HAL dispatches the soft interrupt to `U54_<n>_software_IRQHandler`;
+  the examples' `Software_h<n>_IRQHandler` name only works through `mss_legacy_defines.h` — check
+  the linked image, not the source.
+- **(board)** A U54 payload in M-mode can write `SYSREG->MSS_RESET_CR = 0xDEAD` (the write HSS's
+  cold reboot uses) and reset the whole SoC. Useful for a supervisor that escalates a hard hang
+  immediately (measured: escalation 400 ms after an unanswered MSIP, hang → both harts beating again
+  ≈ 0.9 s + 5.7 s by HSS's clock, versus ~28 s via the watchdog path), and a hazard: any context
+  that must not be able to reboot the SoC (e.g. Linux harts) needs SYSREG access denied by the MPU/PMP.
 
 ## Memory scrubbing (`services/scrub/`)
 
