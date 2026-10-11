@@ -24,6 +24,15 @@ Source: Microchip/Microsemi "PolarFire SoC FPGA Engineering Samples" errata, doc
 - Junction temperature **20 °C to 50 °C** for both programming/erase and operation.
 - Core **VDD = 1.0 V ± 0.03 V**; **1.05 V core is NOT supported on ES silicon** (VDDA supports both).
 - Device marking: "ES" appears in the temperature-grade field of the part marking.
+- **Libero's die-voltage setting decides what "timing met" means -- set it to 1.0 for ES.** A project
+  created with `-die_voltage {1.05}` is timed at 1.0185-1.0815 V; with `{1.0}` at 0.97-1.03 V (the SmartTime
+  multi-corner header states the range -- check it, not the script argument). A 1.05 V gate therefore says
+  nothing about an ES part running at 1.0 V. Verified 2026-10 (Libero SoC 2026.1, MPFS250T_ES, EXT range,
+  identical synthesized netlist): a design closing at +0.685 ns at 100 MHz under the 1.05 setting failed by
+  -0.743 ns under 1.0; RAM1K20 clock-to-out and MACC delays grew ~21-23 % while net delays barely moved, so
+  RAM -> MACC -> MACC-cascade paths lost ~1.4 ns, and the worst setup corner moved from slow_lv_ht to
+  slow_lv_lt (temperature inversion). Budget for it from the start: register RAM outputs and MACC inputs on
+  any path that chains a RAM read into a multiplier.
 
 ## Errata relevant to fabric/DDR/JTAG bring-up
 
