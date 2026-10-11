@@ -34,6 +34,16 @@ symptom looks impossible, check here before assuming RTL/firmware is wrong; a go
   `exec cmd.exe /c rmdir /s /q [file nativename $proj]` first, and refuse to continue if it still
   exists. (Easily misread as a file lock — the file is a 0-byte ReparsePoint.)
 
+- **`generate_design_initialization_data` before the constraints are imported runs a full unconstrained
+  synth + place-and-route and fails** (e.g. `PRPF_009: Dedicated XCVR reference clock port(s) ... must be placed
+  and locked`), logging a bare `DESIGN_INIT_FAIL` that looks alarming and is harmless: the real
+  initialization data (PCIe/XCVR/DDR init clients in sNVM) is produced later, during programming-data
+  generation. Verified 2026-10 (Libero SoC 2026.1, MPFS250T_ES, a design with a PCIe root port): removing the
+  premature call saved ~22 min per build and gave byte-identical init artifacts. The only positive evidence
+  that init clients were added is the Libero log line "Stage 1/2 initialization client has been added to
+  sNVM" (plus fresh `*_init_stage_1/2_snvm.mem` files) -- gate the build on that, not on the absence of an
+  error.
+
 ## SmartDebug
 
 - **The SmartDebug design database must match the bitstream actually programmed on the board.**
