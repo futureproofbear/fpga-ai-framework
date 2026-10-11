@@ -107,32 +107,51 @@ mpfs-disco-kit, mpfs-icicle-kit, mpfs-icicle-kit-es, mpfs-video-kit, polarberry)
   by HSS's timestamps, i.e. ~113–121 k iterations/s. At the defaults that is ~1.8 MB/s, so ~1 MB of
   L2 + DTIM would take ~0.6 s per pass — **inferred from the rate, not measured directly.**
 
-## DDR-free boot needs an HSS fork (v2026.04.1)
+## DDR-free boot: not a config option, but works with five small patches (v2026.04.1)
 
-Booting a payload without ever training DDR (e.g. everything in L2 LIM/scratchpad) is not a config
-option; each of these blocks it:
+Booting a payload without ever training DDR (everything in L2 LIM/scratchpad) needs all of these:
 
 1. **SD/eMMC/QSPI/SPI boot stage the whole image in DDR** at `CONFIG_SERVICE_BOOT_DDR_TARGET_ADDR`
-   before copying it to its run addresses (`init/hss_boot_init.c`). Only the embedded-eNVM
-   or in-fabric payload sources avoid DDR. **(source)**
+   before copying it to its run addresses (`init/hss_boot_init.c`). Only the embedded-eNVM or
+   in-fabric payload sources avoid DDR. **(source)** And **with `SERVICE_MMC` compiled in, HSS tries
+   the SD card first even when an embedded payload exists** — on a `SKIP_DDR` build it then copies
+   the card's image into untrained DDR and stalls (**board**, 2026-10-11). So MMC must be **off**.
 2. **`CONFIG_SKIP_DDR` + the OpenSBI service does not link:** `services/opensbi/platform.c` calls
-   `mpfs_hal_turn_ddr_selfrefresh_on/off`, which are not built when DDR is skipped. **(build)**
+   `mpfs_hal_turn_ddr_selfrefresh_on/off`, which are not built when DDR is skipped. Fix: guard the
+   two calls with `#if !IS_ENABLED(CONFIG_SKIP_DDR)`. **(build)**
 3. **The embedded payload lands in E51 DTIM:** `.data.payload` in `boards/*/hss-l2scratch.lds` has
-   no explicit region, and DTIM is `LENGTH = 7k` there — a 22 KB payload overflowed it by 14,912 B.
-   It needs moving to the L2 scratchpad. **(build)**
+   no memory-region specifier, so the linker defaults it into DTIM (`LENGTH = 7k`) — a 22 KB payload
+   overflowed it by 14,912 B. Fix: `} >l2zerodevice` (the L2 scratchpad HSS runs from). **(build)**
 4. **The embedded-payload build rules are broken on every board:** the `$(BOARD_DIR)/payload.o`
    rule in `boards/*/Makefile` does not produce the `$(BINDIR)/`-prefixed object that
    `application/rules.mk` adds to the link, and `KEEP(boards/<board>/payload.o(.*))` in the linker
    script does not match that prefixed object name. The `KEEP()` mismatch is **silent**: the link
    succeeds with `_payload_start == _payload_end`, i.e. an empty payload and a board that does not
    boot. Fix: emit the object at `$(BINDIR)/$(BOARD_DIR)/payload.o` and use
-   `KEEP(*boards/<board>/payload.o(.*))`; apply such patches as exact-match-once replacements so a
-   new HSS version fails loudly instead of building something different. **(build)**
-5. **`SERVICE_MMC` off + `SERVICE_BOOT_USE_PAYLOAD` fails `-Werror`**: `copyBootImageToDDR_` becomes
-   unused. Keep MMC compiled in or patch the guard. **(build)**
+   `KEEP(*boards/<board>/payload.o(.*))`; check after the build that `_payload_end - _payload_start`
+   equals the payload size. **(build)**
+5. **`SERVICE_MMC` off + `SERVICE_BOOT_USE_PAYLOAD` fails `-Werror`**: `copyBootImageToDDR_`
+   (declared and defined, two occurrences) becomes unused. Fix: `__attribute__((unused))`. **(build)**
 
-Also budget eNVM: HSS with the stock services is ~87 KB of the ~128 KB eNVM, so HSS plus a real
-platform image will not both fit there — the payload has to come from flash or fabric memory.
+**Result (board, MPFS095T Discovery Kit):** with fixes 1–5, `SKIP_DDR`, MMC/YMODEM/TinyCLI off and a
+28 KB two-hart payload embedded, HSS reported "Trying to get boot image via Payload", DDR was never
+trained, and both U54s ran from L2 LIM **1.10 s after reset** (HSS clock; each hart's `mtime` read
+1.10 s at its first print), versus 4.56 s for the stock flow and 3.42 s with only TinyCLI removed.
+Apply such patches as exact-match replacements with an expected count, so a new HSS version fails
+loudly instead of building something different.
+
+**eNVM budget:** stock-service HSS is ~87 KB of the ~128 KB eNVM; stripped as above (no MMC,
+YMODEM, TinyCLI) HSS + the 28 KB payload was 67 KB, leaving ~64 KB. A platform image larger than
+that has to come from flash or fabric memory, which needs an HSS boot path that copies chunks
+straight to their L2 run addresses (not available in v2026.04.1).
+
+## HSS console timestamps are not zero-padded
+
+HSS prints `[seconds.microseconds]` with the microseconds **not zero-padded**: the sequence
+`[0.998855] [1.07640] [1.95941] [1.108319]` is 0.998855, 1.076400, 1.095941, 1.108319 s. Parsing
+`[1.95941]` as a decimal gives 1.959 s — an 80 % error that looks plausible. Parse the two integers
+separately (`sec + usec/1e6`). Any value with fewer than six fractional digits is affected.
+**(board)**
 
 ## Payloads built from Microchip's bare-metal examples
 
