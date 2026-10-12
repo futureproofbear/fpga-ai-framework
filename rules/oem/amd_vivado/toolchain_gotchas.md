@@ -202,6 +202,32 @@ assuming RTL/firmware is wrong.
   that has a per-group companion site. Filter on the exact type you mean
   (`{SITE_TYPE == GTHE3_CHANNEL}`), or use the part property.
 
+## Block-RAM inference silently falls back to LUTRAM
+
+- **A DSP48E2 that absorbs the RAM's output register makes block RAM infeasible, and `ram_style`
+  does not save you.** A synchronous-read memory feeding a multiplier: synthesis pulled the RAM's
+  read register into the DSP's B-input pipeline (B1/B2, two stages), leaving the memory with an
+  asynchronous read, which block RAM cannot implement. Vivado then built it in LUTRAM -- **ignoring
+  `(* ram_style = "block" *)`** and emitting only a warning (`Synth 8-6849`). Measured (UltraScale,
+  a 32-bank x 512 x 32 line buffer feeding 64 DSPs): 10,240 LUTRAM and 19.6k LUT total; one more
+  register stage on the multiplier input, so the DSP can take its two stages without stealing the
+  RAM's, brought it back to 16 RAMB36-eq and 7.2k LUT.
+- **Gate:** promote `Synth 8-6849` (and `Synth 8-4445`) to errors in the synthesis script
+  (`set_msg_config -id {Synth 8-6849} -new_severity ERROR`) and check the utilisation report's
+  LUTRAM count against the expected value, so a fallback cannot pass as a smaller-than-expected
+  design.
+
+## xsim on Windows: plusargs containing `=` do not arrive
+
+- **`xsim.bat` is a cmd batch file, and cmd splits batch arguments at `=`** (as well as at spaces,
+  `,` and `;`). `-testplusarg CTRL=kri` reaches xsim as two tokens, `$value$plusargs("CTRL=%s")`
+  never matches, and the bench silently runs its default case. Observed: every negative-control
+  run "passed" because none of the controls had been applied.
+- **Fix and gate:** pass bench settings through a file the bench reads (`$fopen` / `$fscanf`),
+  or use plusargs without `=`; and make the bench **echo the setting it actually applied** and the
+  script **refuse when the echo does not match the request** (see
+  `rules/generic/measurement-validity.md`, "the knob was not connected").
+
 See also: `.claude/agents/vivado-build.md` (the timing-gate discipline), `.claude/skills/
 vitis-hls-kernel-authoring/` (Vitis HLS pragma reference), `.claude/skills/vivado-ila-vio-probe/`
 and `.claude/skills/vivado-iso-test-harness/` (the debug workflows these quirks most often bite),
