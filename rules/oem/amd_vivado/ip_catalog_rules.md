@@ -132,6 +132,22 @@ per transform into a small queue and consume it on the transform's first beat, w
 well past the measured lag (16 clocks gave 11 of margin), and raise a sticky error if the queue is empty
 when the first beat arrives. Bench it with back-to-back transforms AND random output backpressure.
 
+**Measured contract, 2026-10** (Vivado 2023.2, xfft v9.1 pipelined streaming, BFP, 16,384- and 4,096-point
+cores, 24- and 18-bit, behavioural xsim, 5 back-to-back transforms per core with random input gaps and random
+output backpressure, every word value-checked against the AMD bit-accurate C model):
+- **`m_axis_data_tuser` carries that transform's `BLK_EXP` on EVERY output beat** (bits [4:0] here),
+  constant within the frame. Binding the exponent from `tuser` on the frame's own first beat needs no queue
+  and no delay -- it is the simplest correct binding.
+- **The `m_axis_status` beat arrived anywhere from 21 clocks BEFORE to 2 clocks AFTER the frame's first
+  output beat** across the ten transforms. Before as well as after: a fixed tap is wrong in both directions.
+- **A core reset (`aresetn` low) reverts `FWD_INV` to its default.** A transform sent after the reset without
+  re-sending `s_axis_config` came out as a FORWARD transform where an inverse was intended: 16,382 of 16,384
+  words wrong (4,094 of 4,096 on the small core) -- the two that matched are bins where forward and inverse
+  coincide, so a spot check of a few words can pass. Re-send the config after every core reset, and do not
+  let data in until that config beat has been accepted (`s_axis_config_tready` handshake complete).
+- With the above, every output word of every transform was bit-exact against the C model; the negative
+  controls (one expected word flipped; config not re-sent) both failed as intended.
+
 ## Checkpoints (`.dcp`)
 
 - A design checkpoint captures netlist + constraints + (if post-place/route) placement/routing at

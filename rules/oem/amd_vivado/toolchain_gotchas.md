@@ -97,6 +97,19 @@ assuming RTL/firmware is wrong.
   1–2 minute timeout will be killed mid-synthesis. Launch it detached, then poll the log for the
   script's own progress markers. (Killing a synthesis/implementation run is safe — no board or JTAG
   cable is involved. Killing a `program_hw_devices` is NOT; see `vivado-jtag-recovery`.)
+- **OBSERVED, cause not established (Vivado 2023.2, batch, one Windows 11 PC, 2026-10):** synthesis
+  intermittently aborts with `couldn't read file "<file>": No error` (or `no such file or
+  directory`) naming a file that exists -- Vivado's own install scripts (`scripts/rt/data/common.tcl`,
+  `unimacro/unimacro_verilog.tcl`) or the `.Xil/Vivado-*/realtime/<top>.tcl` Vivado had just written.
+  It happened more often while xsim compiles ran concurrently; an identical rerun on its own
+  succeeded. What worked: a wrapper that retries **only** on that exact message (up to 3 attempts)
+  and reports every other failure at once -- a blanket retry would hide real errors. The cause is not
+  known; do not attribute it (to antivirus, indexing, or anything else) without evidence.
+- **OBSERVED, not isolated (same setup):** one small module (a phase-recurrence rotator with a BRAM
+  table and four multiplies of a `DIN`-bit input) died with the same message on **every** attempt at
+  `DIN` = 16 and 17 and synthesised every time at 18 and 24. Workaround that held: build at the width
+  that synthesises and sign-extend the narrower input, after proving in simulation that the two
+  configurations give bit-identical outputs for the same inputs. Recorded as a workaround only.
 
 ## `synth_design` parameter overrides and `$readmemh`
 
@@ -212,21 +225,56 @@ assuming RTL/firmware is wrong.
   a 32-bank x 512 x 32 line buffer feeding 64 DSPs): 10,240 LUTRAM and 19.6k LUT total; one more
   register stage on the multiplier input, so the DSP can take its two stages without stealing the
   RAM's, brought it back to 16 RAMB36-eq and 7.2k LUT.
+- **Partial-word writes spread over `case` branches, or a mux in front of the read register, also
+  make block RAM infeasible.** A memory written as 32-bit lanes of a 128-bit word, each lane's write
+  in its own `case` branch, and read through a select of two such memories into one register
+  (`q <= sel ? m1[a] : m0[a]`), got `Synth 8-6849 Infeasible attribute ram_style = "block"` and fell
+  to distributed RAM: 65,580 LUTs for what should have been 64 RAMB36. Vivado's inference matches
+  templates, and neither form maps to one BRAM port with byte enables plus one output register.
+  Recoded to the byte-write template -- per memory ONE write port with a lane-enable loop
+  (`for (i = 0; i < L; i = i + 1) if (we[i]) m[a][32*i +: 32] <= d[32*i +: 32];`), ONE registered
+  read (`q0 <= m0[a]; q1 <= m1[a];`), and the select applied AFTER the read registers -- it built 64
+  RAMB36 with no 8-6849. Verified 2026-10 (Vivado 2023.2, xcku115-2, OOC synth). RTL simulation was
+  identical before and after: **only a synthesis run could see this** (see
+  `rules/generic/value-level-verification.md`, "a passing bench does not certify the netlist").
 - **Gate:** promote `Synth 8-6849` (and `Synth 8-4445`) to errors in the synthesis script
   (`set_msg_config -id {Synth 8-6849} -new_severity ERROR`) and check the utilisation report's
   LUTRAM count against the expected value, so a fallback cannot pass as a smaller-than-expected
   design.
 
-## xsim on Windows: plusargs containing `=` do not arrive
+## Windows: `xsim.bat` and `vivado.bat` split arguments at `=`, `,` and spaces
 
 - **`xsim.bat` is a cmd batch file, and cmd splits batch arguments at `=`** (as well as at spaces,
   `,` and `;`). `-testplusarg CTRL=kri` reaches xsim as two tokens, `$value$plusargs("CTRL=%s")`
   never matches, and the bench silently runs its default case. Observed: every negative-control
   run "passed" because none of the controls had been applied.
-- **Fix and gate:** pass bench settings through a file the bench reads (`$fopen` / `$fscanf`),
-  or use plusargs without `=`; and make the bench **echo the setting it actually applied** and the
-  script **refuse when the echo does not match the request** (see
-  `rules/generic/measurement-validity.md`, "the knob was not connected").
+- **`vivado -mode batch ... -tclargs` goes through the same cmd wrapper.** A quoted
+  `-tclargs top "A=16 B=10 C=1"` arrived in `$argv` as separate entries split at spaces and `=`; the
+  script bound only the first generic, synthesis used the defaults for the rest, and the run produced
+  a plausible timing result for the wrong configuration. Verified 2026-10 (Vivado 2023.2, Windows 11).
+  Fix that worked: pass `KEY=value` lists through an environment variable read with `$::env(NAME)`,
+  make the script **refuse any argv beyond what it expects** (`llength $argv`), and copy the
+  `Parameter <X> bound to: <v>` lines from the synthesis log into the gate file so the configuration
+  actually built is part of the result.
+- **Fix and gate (both tools):** pass settings through a file or environment variable the bench /
+  script reads (`$fopen` / `$fscanf`, `$::env`), or use arguments without `=`; and make the consumer
+  **echo the setting it actually applied** and the script **refuse when the echo does not match the
+  request** (see `rules/generic/measurement-validity.md`, "the knob was not connected").
+
+## xsim language and process quirks (Vivado 2023.2, observed 2026-10)
+
+- **No seeded `$urandom`.** `$urandom(seed)` used as a seeding call fails elaboration with
+  `[XSIM 43-3122] urandom system task is not supported`. Use `$random(state)` with one `integer`
+  state variable per random stream -- each stream then stays reproducible on its own when another
+  stream's call count changes.
+- **`wait (q.size() == 0)` on a SystemVerilog queue did not wake when the queue emptied**; the
+  process hung. A polling loop `while (!(q.size() == 0)) @(posedge clk);` worked. Observed only;
+  the scheduling reason was not investigated -- prefer the polling form for any `wait` on a method
+  call of a dynamic object.
+- **A killed `xsim.exe` can survive and keep its log locked.** After `Stop-Process` / `taskkill` the
+  process stayed alive holding the work directory's log; `rm` / `mv` failed "Device or resource
+  busy" until reboot. Do not fight it: make the bench script take a work-directory suffix so a rerun
+  goes to a fresh directory.
 
 See also: `.claude/agents/vivado-build.md` (the timing-gate discipline), `.claude/skills/
 vitis-hls-kernel-authoring/` (Vitis HLS pragma reference), `.claude/skills/vivado-ila-vio-probe/`
