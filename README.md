@@ -76,7 +76,10 @@ microchip-*}` + `.claude/skills/{smarthls-kernel-authoring,smartdebug-active-pro
 microchip-iso-test-harness,flashpro6-jtag-recovery}/`.
 
 **Chip-family tier** — `rules/target/amd/kintex_ultrascale/`,
-`rules/target/microchip/polarfire_mpfs250t/`.
+`rules/target/microchip/polarfire_mpfs250t/`, `rules/target/microchip/polarfire_mpfs095t/`.
+
+**Lab host** — `rules/generic/windows-host-gotchas.md` (e.g. a capture file named `COM6.log` cannot
+be committed by Git for Windows).
 
 **Maintenance** — `.claude/agents/framework-curator.md` sweeps a consuming project for reusable
 findings that weren't captured in the moment, classifies them against the tier rules below, and

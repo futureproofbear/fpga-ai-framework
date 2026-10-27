@@ -76,7 +76,45 @@ symptom looks impossible, check here before assuming RTL/firmware is wrong; a go
 - Firmware-only changes (no fabric rebuild needed) are typically rebuilt with the SoftConsole
   toolchain (`make all`) and reprogrammed via Microchip's boot-mode programmer utility
   (`mpfsBootmodeProgrammer` or equivalent) — much faster than a full Libero rebuild when only the
-  MSS application needs to change, not the fabric.
+  MSS application needs to change, not the fabric. Invocation details are under "Programming
+  without Libero" below; HSS behaviour itself is in `hss_gotchas.md`.
+
+## Programming without Libero (FlashPro Express + mpfsBootmodeProgrammer)
+
+Verified in one board session (FlashPro Express 2026.1, `mpfsBootmodeProgrammer` v3.7, SoftConsole
+2022.2, the embedded FlashPro5 of a PolarFire SoC Discovery Kit). The working invocations are
+confirmed by their tool logs; the failures of the alternatives were hit in that session but their
+error text was not kept.
+
+- **FlashPro Express headless:** `FPExpress.exe script:<file>.tcl` with
+  ```tcl
+  create_job_project -job_project_location <existing dir> -job_file <file>.job -overwrite 1
+  set_programming_action -name {MPFS095T} -action {PROGRAM}
+  run_selected_actions
+  save_project
+  close_project
+  ```
+  `-job_project_location` must be a directory that already exists (the tool creates the project
+  folder inside it). `set_programming_action` needs `-name {<device>}` when the job is in chain
+  mode; the name is the device as the job's chain knows it (e.g. `MPFS095T`).
+- **`-action {DEVICE_INFO}` is a safe read-only probe:** it reports the product actually fitted,
+  IDCODE, the resident design name and checksum, and the per-segment digests, without writing
+  anything. Run it **before** programming a board whose history you don't know (to see what you are
+  about to overwrite) and **after** programming: the design name and checksum it reads back must
+  match the job's `DESIGN : … CHECKSUM : …` line. That read-back is the verification, not the
+  absence of an error.
+- **`mpfsBootmodeProgrammer.jar` (eNVM, boot mode 1)** needs `SC_INSTALL_DIR` set to the SoftConsole
+  install, and the ELF argument given **relative to `--workdir`** (copy the ELF into the work dir).
+  It deletes and regenerates `<workdir>/bootmode1/` on every run, so keep nothing of your own there.
+  Gate on the line `mpfsBootmodeProgrammer completed successfully.`
+- **Re-programming eNVM over JTAG resets the device without re-enumerating the USB-UARTs.** When the
+  programmer and the board's USB-UART bridge share one USB connection (the embedded-FlashPro5 kits),
+  a USB power cycle drops the COM ports, and by the time they reopen the host has missed the first
+  second of console output — including HSS's ~1 s "Press a key to enter CLI" window. Re-running
+  `mpfsBootmodeProgrammer` ends with a device reset while the COM ports stay open, so a script that
+  is already listening catches the prompt reliably. It was the automated "reset and catch the boot
+  prompt" step for a whole session of HSS payload loads (seven programming runs, each followed by a
+  scripted CLI session).
 
 ## SoftConsole / GDB
 
@@ -188,6 +226,7 @@ symptom looks impossible, check here before assuming RTL/firmware is wrong; a go
 See also: `.claude/agents/libero-build.md` (timing-gate discipline), `.claude/skills/
 smarthls-kernel-authoring/` (pragma reference + mis-synthesis classes), `.claude/skills/
 smartdebug-active-probe/` and `.claude/skills/microchip-iso-test-harness/` (the debug workflows
-these quirks most often bite), `.claude/skills/flashpro6-jtag-recovery/` (recovery procedure).
+these quirks most often bite), `.claude/skills/flashpro6-jtag-recovery/` (recovery procedure),
+`hss_gotchas.md` (HSS YMODEM, watchdog/reboot policy, scrubbing, DDR-free boot, bare-metal payloads).
 Die-specific engineering-sample silicon errata is intentionally NOT covered here — see
 `rules/target/microchip/<die>/`.
