@@ -148,6 +148,21 @@ output backpressure, every word value-checked against the AMD bit-accurate C mod
 - With the above, every output word of every transform was bit-exact against the C model; the negative
   controls (one expected word flipped; config not re-sent) both failed as intended.
 
+## FFT (xfft v9.1) pipelined streaming: a partly loaded input frame holds back every output
+
+Measured 2026-10 (Vivado 2023.2 behavioural simulation, 4,096-point pipelined-streaming core, non-realtime): the
+core had accepted two complete input frames plus ONE sample of a third, the input then stopped, and it produced
+**no output at all** for 390,000 clocks -- not even the first frame. In a separate bench the same core configuration
+did unload its last frame normally when the input stopped exactly at a frame boundary. So the unload of earlier frames
+is held back while a later input frame is only partly loaded.
+
+The trap this sets: any queue or credit that is released by the FFT's OUTPUT and that can stall the FFT's INPUT
+mid-frame is a deadlock -- the input waits for the queue, the queue waits for the output, the output waits for the
+rest of the input frame. Found as a hang (bench watchdog) in a stage whose per-row coefficient queues were 3 rows deep
+and gated the input on every beat. Rules that fixed it: size such queues for every frame that can be in flight
+through the core(s) (16 rows for two cores in series here), and apply the room test only at a frame's FIRST beat, so
+a frame, once started, is always fed to its end.
+
 ## Checkpoints (`.dcp`)
 
 - A design checkpoint captures netlist + constraints + (if post-place/route) placement/routing at
