@@ -14,4 +14,14 @@ orientation scan before concluding a real bug exists.
 output and failed on correct output at the wrong orientation — either way it wastes a debugging
 cycle chasing a phantom.
 
+## A passing bench does not certify the netlist
+
+A bit-exact RTL simulation proves the RTL's function; it says nothing about what synthesis built from
+it. A memory coded in a form the tool cannot map to block RAM simulates identically and synthesises to
+tens of thousands of LUTs of distributed RAM (worked example: `rules/oem/amd_vivado/toolchain_gotchas.md`,
+"Block-RAM inference silently falls back to LUTRAM" -- 65,580 LUTs instead of 64 BRAM, bench bit-exact
+before and after the fix). So a new RTL block is not "done" at bench PASS: run an out-of-context
+synthesis + place + route at the parameters it will be built with, and read the **utilisation**
+(LUT / LUTRAM / BRAM / DSP against an expected figure stated beforehand) as well as the timing.
+
 Full methodology + phase-exact board-free check: `.claude/skills/value-level-verification/`.

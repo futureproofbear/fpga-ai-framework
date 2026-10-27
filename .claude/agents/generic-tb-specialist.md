@@ -70,6 +70,20 @@ space it does not cover. Never report "mutation-verified" as though it were cove
   contract and known past bugs, random for the space you didn't think of.
 - Keep a regression test for every bug ever found on hardware. A bug that reached silicon once has
   proven the bench couldn't see it; the fix is not done until the bench can.
+- **Start the watchdog at time 0, in its own process, and make it report.** A timeout forked only
+  AFTER the stimulus loop never runs when the DUT never raises `ready` -- the stimulus loop itself is
+  what blocks. One such bench hung for 7 hours. On expiry, print the `valid`/`ready` state of every
+  stage and the beat counters, so the hang localises itself.
+- **Declare loop variables inside each `fork` branch.** Concurrent branches that iterate on
+  variables declared in the enclosing `initial` block share them (one variable, two writers): two
+  forked stimulus drivers corrupted each other's indices -- the first column matched, then everything
+  diverged, which reads like a DUT addressing bug. Give each branch its own `begin ... end` with its
+  own declarations (`automatic` if the branch can be spawned more than once).
+- **Reference vectors must carry the configuration that made them, and the bench must assert it.**
+  Record every generation setting that changes the expected values (table sizes, start offsets,
+  quantiser mode) in the vector metadata, and have the bench's config step refuse a mismatch. When a
+  bench rejects vectors made with a different configuration, that is the check working -- regenerate
+  the vectors, never relax the check.
 
 ## Your output
 

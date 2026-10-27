@@ -112,6 +112,24 @@ instances use — with the port left live it reports a failure the design does n
 Conversely, if the knob is genuinely needed, register the derived value (compute `limit - 1` once
 into a register) rather than recomputing it combinationally every cycle.
 
+## Three cheap fixes that keep recurring (measured)
+
+Measured 2026-10, place + route at 180 MHz on an UltraScale -2 part; each fix re-benched bit-exact:
+- **Derive from configuration one clock after latching it.** Computing job counts from the config
+  INPUTS (min / multiply / compare) in the same clock that `start` latches them put that arithmetic
+  on the critical path (−0.029 ns). Latch the raw values on `start`, derive the counts in the next
+  clock: +0.960 ns. Costs one clock of start-up latency per job.
+- **Split an address generator into one step per clock.** `index × stride` → address →
+  `min(tiles to the next 4 KB boundary, tiles to the ring end, tiles left)` → counter update in one
+  clock was 23 logic levels, −2.58 ns. As a four-step sequence (base, address, burst size, issue) it
+  met (+0.020 ns, together with the next fix in the same module). Check that the slower issue rate
+  still keeps up with the bursts it generates.
+- **Register a block-RAM output before arithmetic.** A BRAM read (three cascaded RAMB36) feeding a
+  variable shift + round + saturate in the same clock failed by −1.17 ns and −0.92 ns in two modules;
+  one register after the RAM output fixed both (+0.020 / +0.285). BRAM clock-to-out plus cascade
+  routing leaves little of the period for logic. In a pipeline that stalls as a whole on one enable,
+  the extra stage costs only a clock of latency -- no skid-buffer or FIFO-slack change.
+
 See also: `hdl-style.md` (register outputs, pipeline discipline), `cdc-guidelines.md` (crossings and
 their exceptions), and your OEM tier's `timing_constraints.md` for vendor-specific constraint syntax
 and gate mechanics.
