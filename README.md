@@ -56,6 +56,8 @@ toolchain is.
   failing path before changing anything.
 - `.claude/agents/generic-rtl-architect.md`, `.claude/agents/generic-tb-specialist.md` — the
   authoring personas.
+- `.claude/agents/system-verification-engineer.md` — system-level verification on hardware:
+  requirement-traced test cases, fault-injection campaigns, machine-graded evidence.
 - `.claude/skills/cdc-checker/` — the CDC audit workflow.
 - `rules/generic/fs4-fast-iq.md` — at an IF of exactly fs/4 the down-converter needs no multiplier
   AND the filter's imaginary path collapses to a shift. The second saving is the one routinely
