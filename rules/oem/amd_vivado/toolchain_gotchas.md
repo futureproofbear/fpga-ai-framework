@@ -242,6 +242,30 @@ assuming RTL/firmware is wrong.
   LUTRAM count against the expected value, so a fallback cannot pass as a smaller-than-expected
   design.
 
+## Block-RAM collision DRCs cover full-width SDP primitives only; READ_FIRST keeps inferred RAMs honest
+
+- **What the DRC sees.** Vivado 2023.2 has four collision advisories: REQP-1857 / 1858 (RAMB18E2 /
+  RAMB36E2 in WRITE_FIRST) and REQP-1934 / 1935 (NO_CHANGE), each stated for "synchronous clocking ...
+  in SDP mode". In one full design (1,741 BRAMs) all 86 flagged cells were full-width SDP primitives
+  inside IP (xfft, xpm FIFOs); none of the RTL-inferred memories -- most at true-dual-port widths --
+  was flagged, safe or not. **A clean collision DRC says nothing about your inferred RAMs.**
+- **What protects them.** UG573 (Address Collision, Table 1, common clock): with the writing port in
+  READ_FIRST the other port reads the OLD data on a same-address collision; in WRITE_FIRST or
+  NO_CHANGE it reads X. RTL with non-blocking reads models exactly the old-data behaviour, so an
+  inferred RAM matches simulation only while it is READ_FIRST. In the design above Vivado had put every
+  RTL memory's write on port A with `WRITE_MODE_A=READ_FIRST` (read from the routed netlist with
+  `get_property WRITE_MODE_A [get_cells -hier -filter {PRIMITIVE_TYPE =~ BMEM.*}]`).
+- **Where it bites: a ping-pong buffer freed at the last read REQUEST rather than the last read.** If
+  the half is marked free on the clock the final read address is issued, the registered read happens
+  one clock later -- the same clock the producer's first refill write can land, possibly at the same
+  address. Simulation and READ_FIRST silicon both return the old data, so nothing fails; a change to
+  NO_CHANGE (the DRC's own power suggestion, ~15 % less BRAM power per UG573) or WRITE_FIRST would
+  corrupt that read silently. Found in two corner-turn tilers by review, not by any test. Free the half
+  one clock after the last read (or register the write path) so the separation is by construction.
+- **Check:** for each inferred RAM, state what guarantees read/write address separation in the same
+  clock (file:line), and dump the write modes from the routed netlist; never apply NO_CHANGE to an RTL
+  RAM without that guarantee. Verified 2026-10 (Vivado 2023.2, xcku115-2).
+
 ## Windows: `xsim.bat` and `vivado.bat` split arguments at `=`, `,` and spaces
 
 - **`xsim.bat` is a cmd batch file, and cmd splits batch arguments at `=`** (as well as at spaces,
@@ -271,6 +295,11 @@ assuming RTL/firmware is wrong.
   process hung. A polling loop `while (!(q.size() == 0)) @(posedge clk);` worked. Observed only;
   the scheduling reason was not investigated -- prefer the polling form for any `wait` on a method
   call of a dynamic object.
+- **The same goes for a continuous `assign` that reads a queue method.** `assign idle = (n == 0) &&
+  (q.size() == 0);` was not re-evaluated when the queue emptied: `idle` stayed at a stale 0, and a
+  design waiting on it looked hung for hours (it was a bench model of a downstream writer). Computing
+  the flag in a clocked block (`always @(posedge clk) idle <= ... q.size() ...;`) fixed it. Observed
+  2026-10, Vivado 2023.2. Rule: never derive a combinational signal from a dynamic object's method.
 - **A killed `xsim.exe` can survive and keep its log locked.** After `Stop-Process` / `taskkill` the
   process stayed alive holding the work directory's log; `rm` / `mv` failed "Device or resource
   busy" until reboot. Do not fight it: make the bench script take a work-directory suffix so a rerun
