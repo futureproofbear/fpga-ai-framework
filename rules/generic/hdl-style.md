@@ -77,5 +77,44 @@ class of bug that survives simulation.
 - Prefer explicit width on every literal and every port connection; rely on neither implicit
   extension nor tool-default truncation, both of which are silent.
 
+## RTL that must also become an ASIC: make the FPGA memory as strict as an SRAM macro
+
+FPGA block RAM is more forgiving than a compiled SRAM macro, and a design verified only on the FPGA
+silently comes to depend on the difference:
+
+- **Output hold.** Block RAM keeps its last read data on the output while the port is idle or
+  writing. An SRAM macro's output is only guaranteed on the clock after a read; whether it holds
+  afterwards is a property of the particular memory compiler, not something to assume.
+- **Collisions.** A same-address write on one port and read on the other has a defined result on
+  block RAM (read-first / write-first); on a macro it is generally undefined.
+- **Preload.** `initial` / `$readmem` contents do not exist on an ASIC.
+
+A bit-exact FPGA image proves nothing about any of these, because the FPGA supplies the forgiving
+behaviour every time. Put every memory behind a wrapper with a written contract, and add a
+**checking variant of the FPGA wrapper** that returns a fixed poison value (e.g. `0xA5..`) wherever
+the macro would not define the data: on every clock after one with no read on that port, and on a
+colliding read. Run the full-scale bit-exact test with it. A dependency shows up as the poison
+pattern itself in the output, which also points at the memory that leaked it.
+
+Worked example (verified 2026-11): a corner-turn writer read a 64-byte tile from its buffers in two
+beats and took the second beat one or more clocks after the data arrived, while waiting for the
+downstream write-ready. On the FPGA the full image was bit-exact on hardware. The first
+full-scene simulation with the checking layer produced exactly 8,192 output words of pure poison and
+nothing else wrong; capturing the beat into a register on the clock it arrives fixed it. The bug was
+introduced by a timing change made to the FPGA build, the kind of edit where a hold dependency
+slips in unnoticed.
+
+Prove the checking wrapper can fail before trusting a pass (`measurement-validity.md`): a
+random-traffic bench with frequent collisions must pass on the checking wrapper against a model of
+the macro contract, and must FAIL on the normal FPGA wrapper. On block RAM the poison can be mapped
+onto the RAM's output-register reset with the poison as its reset value, so the datapath gains
+nothing; that mapping is provisional until a synthesis run confirms the reset pins are driven,
+and a build that uses the layer should check it in the netlist rather than assume it.
+
+The same applies to interface stress (a stall injector on the memory handshakes): confirm it changed
+something, e.g. the frame's cycle count, before counting a pass under it. In the same example a
+light stall level moved a compute-bound frame by 0.04%, which shows the knob is live but hardly tests
+anything; a heavy level moved it 1.3%.
+
 See also: `cdc-guidelines.md`, `timing-closure-basics.md`,
 `.claude/agents/generic-rtl-architect.md` (the persona that applies these).
