@@ -73,7 +73,7 @@ def test_checkpoint_contents(design, cli):
     _design(design)
     assert cli("run", "--all")[0] == 0
     ck = json.loads((design / ".harness/checkpoint.json").read_text())
-    assert ck["schema"] == "harness.checkpoint/1" and ck["harness"] == "0.1.0" and ck["design"] == "ck-board"
+    assert ck["schema"] == "harness.checkpoint/1" and ck["harness"] == "0.1.1" and ck["design"] == "ck-board"
     assert ck["stage_reached"] == "layout" and ck["updated"].endswith("Z")
     s = ck["stages"]["schematic"]
     assert list(s["inputs"]) == ["hw/a.kicad_sch"] and len(s["inputs"]["hw/a.kicad_sch"]) == 64

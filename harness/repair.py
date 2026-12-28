@@ -48,14 +48,16 @@ def _inside(design: Path, rel: str) -> bool:
         return False
 
 
-def pick_fixes(viols, fixers, min_confidence, tried_keys, design) -> list:
-    """[(violation, fix)] with at most one fix per violation and no fix applied before."""
+def pick_fixes(viols, fixers, min_confidence, tried_keys, design, vars=None) -> list:
+    """[(violation, fix)] with at most one fix per violation and no fix applied before.
+
+    A fixer placeholder is covered by the fix params or by a --var value (vars)."""
     plan, keys = [], set(tried_keys)
     for v in viols:
         for f in v.get("fix", []):
             key = (f.get("action"), json.dumps(f.get("params", {}), sort_keys=True))
             fx = fixers.get(f.get("action"))
-            needed = set(re.findall(r"\{(\w+)\}", fx.run)) - {"design"} if fx else set()
+            needed = set(re.findall(r"\{(\w+)\}", fx.run)) - {"design"} - set(vars or {}) if fx else set()
             if (f.get("mechanical") is True and f.get("confidence", 0) >= min_confidence and fx and key not in keys
                     and f.get("touches") and all(_inside(design, t) for t in f["touches"])
                     and needed <= set(f.get("params", {}))):
@@ -93,7 +95,7 @@ def repair(design, graph, ck, stage, *, max_iter=5, budget_s=1800, min_confidenc
             reason = "max-iter"
             break
         plan = pick_fixes(viols, graph.fixers, min_confidence, [(t["action"], t["params_key"]) for t in tried],
-                          design)
+                          design, vars=vars)
         if not plan:
             reason = "no applicable fix"
             break

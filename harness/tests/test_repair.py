@@ -113,3 +113,14 @@ def test_dry_run_changes_nothing(design, cli):
     code, out = cli("repair", "bom", "--dry-run")
     assert code == 1 and "would apply set-value" in out
     assert (design / "bom.csv").read_text().strip() == "bad" and not (design / ".harness/blocker.md").exists()
+
+
+def test_fixer_placeholder_covered_by_var(tmp_path):
+    """A {NAME} in a fixer command is satisfied by --var NAME=... as well as by the fix params (v0.1.1)."""
+    from types import SimpleNamespace
+    from harness.repair import pick_fixes
+    fixers = {"tidy": SimpleNamespace(run="python {bdgen}/tools/tidy.py --ref {ref}", idempotent=True)}
+    viol = {"id": "x", "fix": [{"action": "tidy", "params": {"ref": "R1"}, "confidence": 0.9,
+                                "touches": ["board.kicad_pcb"], "mechanical": True}]}
+    assert pick_fixes([viol], fixers, 0.7, [], tmp_path) == []
+    assert len(pick_fixes([viol], fixers, 0.7, [], tmp_path, vars={"bdgen": "/fw"})) == 1

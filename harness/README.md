@@ -1,5 +1,5 @@
 <!-- doc: title="harness runtime" status=draft date=2026-12-28 owner=futureproofbear -->
-# harness runtime (v0.1.0)
+# harness runtime (v0.1.1)
 
 Common runtime for the design frameworks (bdgen, picchain, the FPGA framework). Each framework vendors this folder
 **byte-identical** as `harness/`; never edit a vendored copy. Extend through the design's `stages.toml`,
@@ -74,3 +74,7 @@ fixer that changes any file outside `touches` stops the loop (`touched outside`)
 `validate_violation`, `register_adapter`, `atomic_write_json`, `atomic_write_text`, `add_decision`, `add_question`.
 
 Tests: `python -m pytest -q harness/tests`.
+
+## Changes
+
+- 0.1.1 (2026-12-28): fixer placeholders may be covered by `--var` / `HARNESS_VAR_*` values, not only fix params (found integrating fpga-ai-framework). Files normalised to LF.
