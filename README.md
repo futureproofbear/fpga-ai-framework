@@ -85,6 +85,44 @@ writes the accepted ones in.
 **Project workflow** — the `openspec-*` skills and `/opsx:*` commands (generic spec-driven change
 management; requires the separate `openspec` CLI).
 
+## Executable checks and the stage graph (harness)
+
+The rules above are also enforced by code, so an agent (or CI) can grade a build instead of trusting it:
+
+```
+harness/          vendored runtime (v0.1.0, byte-identical across frameworks; never edit here)
+checks/           checkers that emit harness violations (standard library only, Python 3.11+)
+  constraints.py  XDC / Libero PDC / SDC against the board's bank table: duplicate pins, I/O standard vs bank
+                  VCCO and bank type, differential standards off a P/N pair, unplaced or unstandardised ports,
+                  undeclared clocks, empty constraints
+  timing.py       Vivado report_timing_summary and Libero SmartTime max/min reports: WNS/TNS/WHS/THS against
+                  thresholds, missing/stale/unparsable report = failure, unclocked and unconstrained endpoints
+  logscan.py      tool logs classified by tiered rules tables (latches, multiple drivers, loops, missing
+                  $readmem files, undeclared clocks, unclassified critical warnings), with reasoned waivers
+  artifact.py     bitstream exists and is not older than the timing report that grades it
+  tool_gate.py    runs Vivado/Libero/Verilator when installed; skips cleanly when not
+  fixers.py       mechanical fixers for `harness repair`
+rules/**/*.toml   the facts the checkers use, in their tier: generic I/O standards and log rules,
+                  oem/<toolchain> log rules, target/<family> bank types
+templates/        stages.toml (bind -> lint -> synth -> impl -> timing -> bitstream -> release), banks.toml,
+                  pins.csv, ports.txt, timing.toml, waivers.toml, lesson.md
+regress/cases/    regression cases with synthetic fixtures; each `origin` names the rule file it defends
+```
+
+In an application repo (framework at `.framework/`): copy the templates into place (`stages.toml` at the root,
+the rest under `board/`), set `PYTHONPATH=.framework HARNESS_VAR_FW=.framework HARNESS_VAR_OEM=amd_vivado` (or
+`microchip_libero`), then:
+
+```bash
+python -m harness brief                  # session start: resume from .harness/checkpoint.json, not chat history
+python -m harness run --next --resume    # next stage whose inputs changed or that has not passed (--quick: no tools)
+python -m harness repair bind            # bounded mechanical repair, writes .harness/blocker.md when stuck
+```
+
+The `harness-flow` skill and the `/harness:next` and `/harness:lesson` commands drive this loop. A lesson learned
+in a repair is proposed back to this repo as a pull request (`templates/lesson.md`), never promoted automatically.
+In this repo: `python -m pytest -q` and `python -m harness regress` (also run by GitHub Actions).
+
 ## Using this in an application repo
 
 ```bash

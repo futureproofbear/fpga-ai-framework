@@ -1,0 +1,20 @@
+# Tier 2 (Microchip Libero / Synplify): message shapes of Libero flow logs. Read by checks/logscan.py together with
+# rules/generic/log_rules.toml. Patterns match message text (the synthesis tool's own message codes vary by
+# version), so treat a new message code as a reason to add a rule here, not to edit a generic one.
+schema = "fpga-framework.log-rules/1"
+
+[[rule]]
+id = "log.libero-inferred-clock"
+severity = "error"
+pattern = 'Found inferred clock'
+criterion = "Every clock is declared"
+source = "rules/generic/timing-closure-basics.md (Every clock must be declared) and .claude/agents/libero-build.md (keep clock constraints in sync with the CCC)"
+advice = "an inferred clock is timed against a default, not the real frequency: add create_clock / create_generated_clock in the SDC"
+
+[[rule]]
+id = "log.libero-error"
+severity = "error"
+fallback = true
+pattern = '^\s*@E:|^Error:'
+criterion = "No tool errors"
+source = "rules/oem/microchip_libero/toolchain_gotchas.md"

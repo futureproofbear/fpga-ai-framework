@@ -1,0 +1,6 @@
+id = "unconstrained-clock"
+origin = "rules/generic/timing-closure-basics.md (Every clock must be declared); rules/oem/amd_vivado/timing_constraints.md"
+description = "Positive slack, but register pins with no clock and unconstrained endpoints: ungraded paths fail the gate"
+run = "python -I ../../../checks/timing.py --report timing_summary.rpt --config timing.toml --violations {violations}"
+expect_exit = 1
+expect_violations = ["timing.no-clock", "timing.unconstrained-endpoints"]

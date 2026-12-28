@@ -1,0 +1,6 @@
+Synthetic excerpt in the layout of a Vivado synthesis log (no real design).
+INFO: [Synth 8-6157] synthesizing module 'ctrl'
+WARNING: [Synth 8-327] inferring latch for variable 'next_state_reg' [ctrl.sv:42]
+INFO: [Synth 8-6155] done synthesizing module 'ctrl'
+CRITICAL WARNING: [Example 0-0] synthetic unclassified critical warning
+synth_design completed successfully

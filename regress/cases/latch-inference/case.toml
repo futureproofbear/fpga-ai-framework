@@ -1,0 +1,6 @@
+id = "latch-inference"
+origin = "rules/generic/hdl-style.md (Treat any latch-inference warning as an error to fix, never as noise to filter)"
+description = "An inferred latch fails the synth log gate even with a waiver; an unclassified critical warning is listed"
+run = "python -I ../../../checks/logscan.py --log synth.log --tier generic --tier oem/amd_vivado --waivers waivers.toml --require \"synth_design completed successfully\" --violations {violations}"
+expect_exit = 1
+expect_violations = ["log.latch-inferred", "log.vivado-critical-warning"]

@@ -1,0 +1,3 @@
+REF_CLK in clock
+UART_TX out
+LED0 out

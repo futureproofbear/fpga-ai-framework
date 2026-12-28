@@ -1,0 +1,4 @@
+pin,bank,vcco,bank_type,pair,polarity
+T4,0,1.8,HSIO,,
+U5,0,1.8,HSIO,,
+B10,7,3.3,GPIO,,

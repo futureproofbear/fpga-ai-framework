@@ -1,0 +1,6 @@
+id = "hold-violation"
+origin = "rules/generic/timing-closure-basics.md (Check BOTH setup and hold; hold is not fixed by a slower clock)"
+description = "Libero: setup clean (explicit No Path), multi-corner min-delay report shows hold violations"
+run = "python -I ../../../checks/timing.py --report top_max_timing_violations.rpt --report top_min_timing_violations.rpt --violations {violations}"
+expect_exit = 1
+expect_violations = ["timing.hold"]

@@ -1,0 +1,163 @@
+# Stage graph for an FPGA application repo (harness, see .framework/harness/README.md).
+# Copy to the application root as stages.toml and adapt paths. The framework is mounted at .framework/ and two
+# placeholders are filled from the environment (or --var NAME=VALUE):
+#   HARNESS_VAR_FW=.framework            path of this framework from the application root
+#   HARNESS_VAR_OEM=amd_vivado           rules/oem/<oem> tier for the log scanner (or microchip_libero)
+# and harness itself is importable with PYTHONPATH=.framework. Then:
+#   python -m harness brief                      # session start: where the design is, what failed, open questions
+#   python -m harness run --next --resume        # run the next stage whose inputs changed or that has not passed
+#   python -m harness run --all --quick          # every stage, skipping heavy (vendor tool) gates
+#   python -m harness repair bind                # bounded repair loop with the registered fixers below
+#
+# Vendor-tool gates are `heavy`: `--quick` skips them, and checks/tool_gate.py with --allow-absent passes with an
+# info note when the tool is not installed here. The evidence gates of the same stage (log scan, timing report,
+# artifact age) still need real outputs, e.g. copied from a build machine, so a stage never passes on no evidence.
+# Vivado commands are shown; the Libero equivalent is on the comment line under each.
+
+[design]
+name = "my-fpga-design"
+description = "Application FPGA design (edit)"
+
+[[stage]]
+key = "bind"
+title = "Pin and I/O binding"
+description = "Every top-level port placed on a pin of a bank whose VCCO suits its I/O standard; clocks declared"
+inputs = ["constraints/*.xdc", "constraints/*.pdc", "constraints/*.sdc", "board/banks.toml", "board/pins.csv",
+          "board/ports.txt"]
+
+[[gate]]
+stage = "bind"
+name = "constraints"
+run = "python -I {fw}/checks/constraints.py --constraints constraints --banks board/banks.toml --ports board/ports.txt --violations {violations}"
+timeout = 120
+
+[[stage]]
+key = "lint"
+title = "RTL lint"
+depends_on = ["bind"]
+inputs = ["rtl/**/*.v", "rtl/**/*.sv", "rtl/**/*.vhd", "rtl/files.f"]
+outputs = ["build/lint.log"]
+
+[[gate]]
+stage = "lint"
+name = "verilator"
+heavy = true
+run = "python -I {fw}/checks/tool_gate.py --tool verilator --log build/lint.log --allow-absent --stage lint --violations {violations} -- verilator --lint-only -Wall -f rtl/files.f"
+timeout = 600
+
+[[gate]]
+stage = "lint"
+name = "lint-log"
+run = "python -I {fw}/checks/logscan.py --log build/lint.log --tier generic --waivers board/waivers.toml --stage lint --violations {violations}"
+timeout = 120
+
+[[stage]]
+key = "synth"
+title = "Synthesis"
+depends_on = ["lint"]
+inputs = ["rtl/**/*.v", "rtl/**/*.sv", "rtl/**/*.vhd", "constraints/*", "scripts/synth.tcl"]
+outputs = ["build/synth.log", "build/post_synth.dcp"]
+tools = { vivado = "vivado -version" }
+
+[[gate]]
+stage = "synth"
+name = "vivado-synth"
+heavy = true
+idempotent = true
+transient_patterns = ["Unable to checkout a license", "FLEXnet"]
+run = "python -I {fw}/checks/tool_gate.py --tool vivado --log build/synth.log --allow-absent --stage synth --violations {violations} -- vivado -mode batch -source scripts/synth.tcl -nojournal"
+# Libero: ... --tool libero --log build/synth.log ... -- libero SCRIPT:scripts/synth.tcl
+timeout = 7200
+
+[[gate]]
+stage = "synth"
+name = "synth-log"
+run = "python -I {fw}/checks/logscan.py --log build/synth.log --tier generic --tier oem/{oem} --waivers board/waivers.toml --require \"synth_design completed successfully\" --stage synth --violations {violations}"
+# Libero: --require "Mapper successful" (or your flow's own completion marker)
+timeout = 120
+
+[[stage]]
+key = "impl"
+title = "Place and route"
+depends_on = ["synth"]
+inputs = ["build/post_synth.dcp", "constraints/*", "scripts/impl.tcl"]
+outputs = ["build/impl.log", "build/post_route.dcp"]
+
+[[gate]]
+stage = "impl"
+name = "vivado-impl"
+heavy = true
+transient_patterns = ["Unable to checkout a license", "FLEXnet"]
+run = "python -I {fw}/checks/tool_gate.py --tool vivado --log build/impl.log --allow-absent --stage impl --violations {violations} -- vivado -mode batch -source scripts/impl.tcl -nojournal"
+# Libero: -- libero SCRIPT:scripts/impl.tcl   (PLACEROUTE with REPAIR_MIN_DELAY, then VERIFYTIMING)
+timeout = 14400
+
+[[gate]]
+stage = "impl"
+name = "impl-log"
+run = "python -I {fw}/checks/logscan.py --log build/impl.log --tier generic --tier oem/{oem} --waivers board/waivers.toml --require \"route_design completed successfully\" --stage impl --violations {violations}"
+timeout = 120
+
+[[stage]]
+key = "timing"
+title = "Timing gate"
+description = "Setup AND hold met on a fresh report of this run; no unclocked or unconstrained endpoints"
+depends_on = ["impl"]
+inputs = ["build/timing_summary.rpt", "build/run_start.stamp", "board/timing.toml"]
+on_fail = "impl"
+
+[[gate]]
+stage = "timing"
+name = "timing-report"
+run = "python -I {fw}/checks/timing.py --report build/timing_summary.rpt --config board/timing.toml --newer-than build/run_start.stamp --violations {violations}"
+# Libero: --report build/top_max_timing_violations.rpt --report build/top_min_timing_violations.rpt
+timeout = 120
+
+[[stage]]
+key = "bitstream"
+title = "Bitstream"
+depends_on = ["timing"]
+inputs = ["build/post_route.dcp", "scripts/bitstream.tcl"]
+outputs = ["build/top.bit"]
+
+[[gate]]
+stage = "bitstream"
+name = "vivado-bitstream"
+heavy = true
+transient_patterns = ["Unable to checkout a license", "FLEXnet"]
+run = "python -I {fw}/checks/tool_gate.py --tool vivado --log build/bitstream.log --allow-absent --stage bitstream --violations {violations} -- vivado -mode batch -source scripts/bitstream.tcl -nojournal"
+# Libero: -- libero SCRIPT:scripts/export.tcl
+timeout = 3600
+
+[[gate]]
+stage = "bitstream"
+name = "bitstream-fresh"
+run = "python -I {fw}/checks/artifact.py --file build/top.bit --newer-than build/timing_summary.rpt --stage bitstream --violations {violations}"
+timeout = 60
+
+[[stage]]
+key = "release"
+title = "Release"
+depends_on = ["bitstream"]
+inputs = ["docs/release.md"]
+
+[[gate]]
+stage = "release"
+name = "release-signoff"
+signoff = "docs/release.md"
+contains = "Status: released"
+
+# Registered mechanical fixers for `harness repair` (checks/fixers.py). The constraints checker proposes them only
+# where the fix is deterministic: removing a repeated identical PACKAGE_PIN line, and adding a missing IOSTANDARD
+# when the bank table declares that bank's default_iostandard.
+# The framework path is written out here (not {fw}): harness 0.1.0 applies a fix only when the fix's params cover
+# every placeholder of the fixer's run line, --var names included. Change .framework if mounted elsewhere.
+[[fixer]]
+action = "append-line"
+run = "python -I .framework/checks/fixers.py append-line --file {file} --text {text}"
+timeout = 30
+
+[[fixer]]
+action = "remove-line"
+run = "python -I .framework/checks/fixers.py remove-line --file {file} --line {line} --expect {expect}"
+timeout = 30

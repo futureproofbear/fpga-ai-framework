@@ -1,0 +1,49 @@
+# Synthetic bank table (not a real board): two banks of a Kintex UltraScale part.
+schema = "fpga-framework.bank-table/1"
+family = "amd/kintex_ultrascale"
+
+[[bank]]
+id = "64"
+type = "HP"
+vcco = 1.8
+
+[[bank]]
+id = "84"
+type = "HR"
+vcco = 3.3
+
+[[pin]]
+pin = "AA12"
+bank = "64"
+pair = "L1"
+polarity = "P"
+
+[[pin]]
+pin = "AB12"
+bank = "64"
+pair = "L1"
+polarity = "N"
+
+[[pin]]
+pin = "AC13"
+bank = "64"
+
+[[pin]]
+pin = "AD14"
+bank = "64"
+pair = "L2"
+polarity = "P"
+
+[[pin]]
+pin = "AE14"
+bank = "64"
+pair = "L2"
+polarity = "N"
+
+[[pin]]
+pin = "F12"
+bank = "84"
+
+[[pin]]
+pin = "G12"
+bank = "84"

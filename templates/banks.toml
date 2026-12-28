@@ -1,0 +1,29 @@
+# Bank table of ONE board (lives in the application repo, e.g. board/banks.toml; never in the framework).
+# Read by .framework/checks/constraints.py. Get the bank of each pin and the bank type from the vendor tool
+# (Vivado: get_package_pins / get_iobanks on the part; Libero: the package pin report), and VCCO from the board
+# schematic. Family facts (bank-type VCCO ranges, family-only standards) come from
+# .framework/rules/target/<family>/io_banks.toml, selected by `family`.
+schema = "fpga-framework.bank-table/1"
+family = "amd/kintex_ultrascale"     # or "microchip/polarfire_mpfs250t"
+pins_csv = "pins.csv"                # optional: more pins, columns pin,bank,pair,polarity
+
+[[bank]]
+id = "64"
+type = "HP"                          # Kintex UltraScale: HP or HR; PolarFire SoC: HSIO or GPIO
+vcco = 1.8                           # from the board schematic
+default_iostandard = "LVCMOS18"      # optional: lets `harness repair` add a missing IOSTANDARD mechanically
+
+[[bank]]
+id = "84"
+type = "HR"
+vcco = 3.3
+
+[[pin]]
+pin = "AA12"
+bank = "64"
+pair = "L1"                          # differential pair name; empty for a single-ended-only pin
+polarity = "P"                       # P, N or empty
+
+# Override a standard for this board only when a vendor document says so (cite it):
+# [iostandard.LVDS]
+# vcco = [1.8]

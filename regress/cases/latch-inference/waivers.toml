@@ -1,0 +1,4 @@
+[[waive]]
+rule = "log.latch-inferred"
+match = "next_state_reg"
+reason = "attempted waiver: latches are not waivable"

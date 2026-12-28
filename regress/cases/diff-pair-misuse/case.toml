@@ -1,0 +1,6 @@
+id = "diff-pair-misuse"
+origin = "rules/generic/io-constraints.md (differential standards on the P pin of a P/N pair)"
+description = "LVDS on a single-ended pin, and LVDS constrained on the N pin of a pair"
+run = "python -I ../../../checks/constraints.py --constraints top.xdc --banks banks.toml --ports ports.txt --violations {violations}"
+expect_exit = 1
+expect_violations = ["constraints.diff-on-single-ended", "constraints.diff-on-n-pin"]

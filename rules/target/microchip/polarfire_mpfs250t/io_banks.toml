@@ -1,0 +1,37 @@
+# Tier 3 (chip family): PolarFire SoC I/O bank types, used for the MPFS250T die folder.
+# Read by checks/constraints.py when a bank table says family = "microchip/polarfire_mpfs250t".
+# Prose: rules/generic/io-constraints.md. Unlike es_silicon_errata.md in this folder, the bank types below are
+# family-general (they are not ES errata).
+#
+# Status: reference, from the Microchip PolarFire / PolarFire SoC User I/O user guide: GPIO banks take VCCO
+# 1.2 V to 3.3 V, HSIO banks 1.2 V to 1.8 V. Not yet confirmed on a build in this framework.
+# The LVDS25 / LVDS33 entries are PROVISIONAL (names as Libero's I/O Editor lists them for GPIO banks; confirm
+# against your Libero version's -io_std list before relying on them).
+schema = "fpga-framework.io-banks/1"
+family = "microchip/polarfire_mpfs250t"
+
+[bank_type.GPIO]
+vcco_min = 1.2
+vcco_max = 3.3
+
+[bank_type.HSIO]
+vcco_min = 1.2
+vcco_max = 1.8
+
+[standard.LVCMOS33]
+bank_types = ["GPIO"]
+
+[standard.LVCMOS25]
+bank_types = ["GPIO"]
+
+[standard.LVDS25]
+vcco = [2.5]
+differential = true
+bank_types = ["GPIO"]
+status = "provisional"
+
+[standard.LVDS33]
+vcco = [3.3]
+differential = true
+bank_types = ["GPIO"]
+status = "provisional"

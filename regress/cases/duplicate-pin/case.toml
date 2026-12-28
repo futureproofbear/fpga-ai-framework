@@ -1,0 +1,6 @@
+id = "duplicate-pin"
+origin = "rules/generic/io-constraints.md (one port per pin, one pin per port)"
+description = "Two bus bits constrained to the same package pin (copy-paste of a -dict line)"
+run = "python -I ../../../checks/constraints.py --constraints top.xdc --banks banks.toml --ports ports.txt --violations {violations}"
+expect_exit = 1
+expect_violations = ["constraints.duplicate-pin"]

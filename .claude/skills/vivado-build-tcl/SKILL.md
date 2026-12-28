@@ -106,6 +106,14 @@ puts "TIMING_MET -- bitstream written to $OUT/$TOP.bit"
 - Parameterize `PART`, `TOP`, and the source globs at the top of the script; never hard-code an
   absolute machine-specific path into a script that goes in git.
 
+## Outputs the harness gates read
+
+When the application repo uses `templates/stages.toml`, write the outputs where its gates look: touch
+`build/run_start.stamp` at the very top of the script (the freshness reference for `checks/timing.py`), and write
+`build/timing_summary.rpt`, `build/synth.log`, `build/impl.log` and `build/top.bit` (or change the paths in
+`stages.toml` to match). Print `synth_design completed successfully` / `route_design completed successfully`
+markers to the logs as Vivado does, since the log gates require them.
+
 ## Programming is a separate, user-authorized step
 
 Do NOT put `program_hw_devices` in the build script. Programming a board is a distinct action
