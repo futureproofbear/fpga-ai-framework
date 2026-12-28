@@ -6,7 +6,7 @@ tags: [workflow, harness, knowledge]
 ---
 
 Propose one lesson learned in this application repo to the framework (`.framework/`). The result is a pull request
-that a person reviews; nothing is promoted automatically and nothing is pushed to the framework's `main`.
+that a person reviews; nothing is promoted automatically and nothing is pushed to the framework's default branch.
 
 1. **Candidate.** Take it from the last successful `harness repair` (`.harness/ops.jsonl`, the `tried` list of the
    repair output) or a hand fix recorded with `harness note decision`. It must trace to a real violation and a

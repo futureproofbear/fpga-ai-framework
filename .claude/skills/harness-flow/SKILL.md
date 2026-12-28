@@ -67,7 +67,7 @@ must close, no raised threshold in `timing.toml` without an owner decision noted
 
 If the failure taught something reusable, fill in `.framework/templates/lesson.md` (tier, home file, mechanism,
 evidence, sanitised check) and follow `/harness:lesson`. It ends in a pull request on the framework for a person
-to review. Never commit a lesson to the framework's `main`, and never promote one automatically.
+to review. Never commit a lesson to the framework's default branch, and never promote one automatically.
 
 See also: `.framework/harness/README.md` (commands and files), `.framework/checks/*.py` (what each checker
 catches), `rules/generic/timing-closure-basics.md` (why gates require positive evidence).
