@@ -1,0 +1,5 @@
+id = "constraints-pass"
+origin = "rules/generic/io-constraints.md (guards against false positives on a correct XDC)"
+description = "Correct XDC: every port placed, standards match bank VCCO, LVDS on a P pin of an HP bank"
+run = "python -I ../../../checks/constraints.py --constraints top.xdc --banks banks.toml --ports ports.txt --violations {violations}"
+expect_exit = 0

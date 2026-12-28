@@ -1,0 +1,6 @@
+id = "libero-inferred-clock"
+origin = "rules/generic/timing-closure-basics.md (Every clock must be declared; an undeclared clock is not timed)"
+description = "Libero/Synplify inferred clock: the divided clock is timed against a default, not its real frequency"
+run = "python -I ../../../checks/logscan.py --log synthesis.log --tier generic --tier oem/microchip_libero --violations {violations}"
+expect_exit = 1
+expect_violations = ["log.libero-inferred-clock"]

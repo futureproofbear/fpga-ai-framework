@@ -1,0 +1,12 @@
+# Timing gate thresholds (application repo, e.g. board/timing.toml), read by .framework/checks/timing.py.
+# rules/generic/timing-closure-basics.md: setup AND hold must be met; unconstrained paths are ungraded paths.
+[timing]
+wns_min_ns = 0.0                   # fail when WNS is below this
+whs_min_ns = 0.0                   # fail when WHS is below this
+tns_min_ns = 0.0
+ths_min_ns = 0.0
+margin_ns = 0.05                   # warn when WNS/WHS is within this of the limit
+max_no_clock = 0                   # Vivado check_timing no_clock
+max_unconstrained_endpoints = 0    # Vivado check_timing unconstrained_internal_endpoints
+require_hold = true                # a report set without a hold result fails
+io_delay_severity = "warning"      # missing set_input_delay/set_output_delay: "warning" or "error"

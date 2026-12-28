@@ -44,3 +44,10 @@ Workflow: read the critic's constraints + the current source, make the minimal e
 the native toolchain, and report the patch with the three mandatory specifications above plus the
 reproduction check for the gates. If the build fails, iterate on the compile error before handing
 off — never hand off a non-compiling patch.
+
+Harness (application repos with `stages.toml`): take the failing stage and its structured violations from
+`python -m harness brief` and `.harness/violations/<stage>.<gate>.json`, not from chat history. Mechanical fixes
+belong to `python -m harness repair <stage>` (bounded: `--max-iter 5 --budget-s 1800`); you handle what it leaves
+in `.harness/blocker.md`. After your patch, re-run the stage with `python -m harness run <stage>` and record the
+decision (`python -m harness note decision ... --rejected ... --why ...`). Offer `/harness:lesson` when the fix is
+reusable.

@@ -37,6 +37,15 @@ ln -s ../../.framework/.claude/agents/architectural-critic.md .claude/agents/arc
 ln -s ../../.framework/.claude/skills/value-level-verification .claude/skills/value-level-verification
 ```
 
+## Executable checks (harness)
+
+`harness/` is a vendored runtime: never edit it here (a fix goes to its upstream and is re-vendored
+byte-identical). Checkers live in `checks/` and read their facts from TOML files in the tier folders
+(`rules/generic/*.toml`, `rules/oem/<toolchain>/log_rules.toml`, `rules/target/<vendor>/<family>/io_banks.toml`):
+a new chip family or toolchain message is a data change in its tier, not a code change. Every checker change
+comes with a pytest in `tests/` and, for a new failure class, a regression case in `regress/cases/<id>/` whose
+`origin` names the rule file. Before a PR: `python -m pytest -q` and `python -m harness regress`.
+
 ## Contribution discipline (read before editing this repo from inside an application checkout)
 
 - **Tier placement is a real decision, not a formality.** Before adding something, ask: does this

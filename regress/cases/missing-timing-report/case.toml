@@ -1,0 +1,6 @@
+id = "missing-timing-report"
+origin = "rules/generic/timing-closure-basics.md (A missing report reads as zero violations: design against it)"
+description = "A gate pointed at a report that does not exist must fail"
+run = "python -I ../../../checks/timing.py --report build/timing_summary.rpt --violations {violations}"
+expect_exit = 1
+expect_violations = ["timing.report-missing"]

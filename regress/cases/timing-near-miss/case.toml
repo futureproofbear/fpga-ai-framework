@@ -1,0 +1,6 @@
+id = "timing-near-miss"
+origin = "rules/generic/timing-closure-basics.md (The gate: a build is not done until timing is verified MET)"
+description = "WNS slightly negative (-0.012 ns): a near miss is still a failure"
+run = "python -I ../../../checks/timing.py --report timing_summary.rpt --config timing.toml --violations {violations}"
+expect_exit = 1
+expect_violations = ["timing.setup"]

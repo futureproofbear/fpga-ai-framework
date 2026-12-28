@@ -1,0 +1,5 @@
+# synthetic thresholds (copy of templates/timing.toml defaults)
+[timing]
+wns_min_ns = 0.0
+whs_min_ns = 0.0
+margin_ns = 0.05

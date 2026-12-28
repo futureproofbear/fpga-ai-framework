@@ -1,0 +1,3 @@
+sys_clk in clock
+led out
+adc_dco_p in

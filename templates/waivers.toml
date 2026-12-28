@@ -1,0 +1,6 @@
+# Log-scan waivers (application repo, e.g. board/waivers.toml). Every waiver names the rule, a regex for the
+# exact line, and why. Latches and multiple drivers are not waivable (rules/generic/hdl-style.md).
+# [[waive]]
+# rule = "log.width-mismatch"
+# match = "u_fifo/.*rd_count"
+# reason = "intentional truncation of the 9-bit count to 8 bits, reviewed 2026-01-05"

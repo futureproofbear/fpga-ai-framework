@@ -86,3 +86,15 @@ after the fabric changes underneath it — this fails silently (the debug probe 
 it cannot halt the hart, or a mailbox-style handshake arms but never executes) and looks exactly
 like a wedged JTAG probe rather than what it actually is. If your project has a boot-mode debug/app
 reflash step, call it out explicitly as a required follow-up after ANY fabric program.
+
+## Harness gates (when the application repo has `stages.toml`)
+
+- Session start: `python -m harness brief`; it replaces chat history (stage reached, failing gates, open
+  questions, decisions). Then `python -m harness run --next --resume`. See `.claude/skills/harness-flow/`.
+- The stage graph runs the build through `checks/tool_gate.py` and then grades it with checkers that need positive
+  evidence: `checks/logscan.py` on the Libero/Synplify logs (rules tables in `rules/generic/` and `rules/oem/microchip_libero/`),
+  `checks/timing.py` on the SmartTime max and min delay (multi-corner) violation reports, which need an explicit `No Path` when clean (setup AND hold, fresh against `build/run_start.stamp`, unconstrained
+  endpoints counted) and `checks/artifact.py` (bitstream not older than the timing report). Your own in-Tcl gate
+  stays; the harness gate is the independent second check.
+- On a failing stage run `python -m harness repair <stage>` within its default budgets; it applies only mechanical
+  fixes. Otherwise read `.harness/blocker.md`, report, and record decisions/questions with `harness note`.

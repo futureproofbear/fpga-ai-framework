@@ -1,0 +1,4 @@
+Synthetic excerpt in the layout of a Synplify (Libero) synthesis log (no real design).
+@N: Running in 64-bit mode
+@W: Found inferred clock top|div_clk with period 10.00ns. Please declare a user-defined clock on net u_div.div_clk.
+@N: Mapper successful!

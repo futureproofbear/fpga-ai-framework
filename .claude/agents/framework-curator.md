@@ -62,6 +62,13 @@ own "update, don't duplicate" rule.
   covered elsewhere — cite the existing file) so the caller isn't left wondering whether it was
   simply missed.
 
+## Step 5 — lessons from harness repairs go through a pull request
+
+When the candidate comes from a harness repair (`.harness/ops.jsonl`, `.harness/blocker.md`, `harness note`
+decisions), write it up with `templates/lesson.md` and follow `.claude/commands/harness/lesson.md`: a branch and a
+draft PR inside `.framework/` for a person to review, with a synthetic regression case under `regress/cases/` when
+a checker or data file changes. Never promote automatically.
+
 ## Output
 
 A short report: what was added/updated (file + one-line summary each), what was deliberately left

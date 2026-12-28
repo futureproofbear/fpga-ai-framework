@@ -1,0 +1,6 @@
+id = "libero-pdc-hsio-conflict"
+origin = "rules/generic/io-constraints.md (I/O standard vs bank VCCO); rules/target/microchip/polarfire_mpfs250t/io_banks.toml"
+description = "Libero PDC: LVCMOS33 on a 1.8 V HSIO bank (bank table given as CSV)"
+run = "python -I ../../../checks/constraints.py --constraints top.pdc top.sdc --banks pins.csv --family microchip/polarfire_mpfs250t --ports ports.txt --violations {violations}"
+expect_exit = 1
+expect_violations = ["constraints.iostandard-vcco-mismatch", "constraints.iostandard-bank-type"]

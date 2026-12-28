@@ -33,6 +33,14 @@ fact (or a UltraScale+-targeted IP/example design) applies here without checking
   which appears in neither the schematic nor the board UG, and whose GTH figure is contradicted by
   the part property above — removed rather than left as an unverifiable claim.)
 
+## I/O banks (reference, not yet verified on a build here)
+
+- Kintex UltraScale has two I/O bank types: high-performance (HP) banks with VCCO up to 1.8 V and high-range (HR)
+  banks from 1.2 V to 3.3 V (AMD UG571). 3.3 V and 2.5 V standards (LVCMOS33, LVCMOS25, LVTTL, LVDS_25) are
+  HR-only; LVDS is the HP-bank LVDS standard. Which banks of a given part/package are HP or HR is read from the tool
+  into the application's bank table. Machine-readable form: `io_banks.toml` in this folder, used by
+  `checks/constraints.py` (see `rules/generic/io-constraints.md`).
+
 ## DSP48E2 (shared with UltraScale+, NOT shared with Versal's DSP58)
 
 - Same primitive across UltraScale and UltraScale+ — a DSP48E2-targeted netlist/IP is portable

@@ -1,0 +1,6 @@
+id = "empty-design"
+origin = "rules/generic/timing-closure-basics.md (Constraints are the contract; a gate must require positive evidence)"
+description = "A constraints file with no assignments must fail, not pass for lack of findings"
+run = "python -I ../../../checks/constraints.py --constraints top.xdc --banks banks.toml --ports ports.txt --violations {violations}"
+expect_exit = 1
+expect_violations = ["constraints.empty", "constraints.port-unplaced", "constraints.clock-undeclared"]

@@ -1,0 +1,75 @@
+# Tier 1 (generic): I/O standard -> bank VCCO it needs, and whether it is differential.
+# Read by checks/constraints.py; the prose rule is rules/generic/io-constraints.md.
+#
+# Status: reference. The supply levels are the JEDEC levels these standards are defined at, as listed in the
+# vendor I/O user guides (AMD UG571 "UltraScale Architecture SelectIO Resources"; Microchip PolarFire User I/O
+# user guide). They are OUTPUT-driver VCCO requirements. Not yet confirmed against a build in this framework:
+# where a family allows an exception (an input standard on another VCCO, a family-only name), put it in
+# rules/target/<vendor>/<family>/io_banks.toml once verified, or in the application's bank table
+# ([iostandard.<NAME>] table), never here.
+#
+# Names are as the tools write them in constraints (Vivado IOSTANDARD, Libero -io_std).
+schema = "fpga-framework.io-standards/1"
+
+[standard.LVTTL]
+vcco = [3.3]
+
+[standard.LVCMOS33]
+vcco = [3.3]
+
+[standard.LVCMOS25]
+vcco = [2.5]
+
+[standard.LVCMOS18]
+vcco = [1.8]
+
+[standard.LVCMOS15]
+vcco = [1.5]
+
+[standard.LVCMOS12]
+vcco = [1.2]
+
+[standard.SSTL18_I]
+vcco = [1.8]
+
+[standard.SSTL15]
+vcco = [1.5]
+
+[standard.SSTL135]
+vcco = [1.35]
+
+[standard.SSTL12]
+vcco = [1.2]
+
+[standard.HSTL_I]
+vcco = [1.5]
+
+[standard.HSTL_I_18]
+vcco = [1.8]
+
+[standard.POD12]
+vcco = [1.2]
+
+[standard.DIFF_SSTL15]
+vcco = [1.5]
+differential = true
+
+[standard.DIFF_SSTL12]
+vcco = [1.2]
+differential = true
+
+[standard.DIFF_HSTL_I_18]
+vcco = [1.8]
+differential = true
+
+[standard.DIFF_POD12]
+vcco = [1.2]
+differential = true
+
+[standard.LVDS_25]
+vcco = [2.5]
+differential = true
+
+[standard.TMDS_33]
+vcco = [3.3]
+differential = true

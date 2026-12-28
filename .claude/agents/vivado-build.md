@@ -59,3 +59,15 @@ Method: identify/write the build Tcl (`synth_design` / `opt_design` / `place_des
 run it, parse WNS/WHS, and only report success with both >= 0 and a clean DRC. Never program the
 device (a separate, user-authorized step) — and confirm no other tool session holds the JTAG cable
 before handing off to whoever will.
+
+## Harness gates (when the application repo has `stages.toml`)
+
+- Session start: `python -m harness brief`; it replaces chat history (stage reached, failing gates, open
+  questions, decisions). Then `python -m harness run --next --resume`. See `.claude/skills/harness-flow/`.
+- The stage graph runs the build through `checks/tool_gate.py` and then grades it with checkers that need positive
+  evidence: `checks/logscan.py` on the Vivado logs (rules tables in `rules/generic/` and `rules/oem/amd_vivado/`),
+  `checks/timing.py` on `report_timing_summary` (setup AND hold, fresh against `build/run_start.stamp`, unconstrained
+  endpoints counted) and `checks/artifact.py` (bitstream not older than the timing report). Your own in-Tcl gate
+  stays; the harness gate is the independent second check.
+- On a failing stage run `python -m harness repair <stage>` within its default budgets; it applies only mechanical
+  fixes. Otherwise read `.harness/blocker.md`, report, and record decisions/questions with `harness note`.

@@ -1,0 +1,47 @@
+# Tier 2 (AMD Vivado): message shapes of Vivado logs. Read by checks/logscan.py together with
+# rules/generic/log_rules.toml (generic rules still catch latches, multiple drivers and loops in Vivado logs).
+# Message ids below ([Timing 38-313], [DRC UCIO-1], [DRC NSTD-1]) are the forms Vivado prints; each pattern also
+# matches the message text so a renumbered id is still caught.
+schema = "fpga-framework.log-rules/1"
+
+[[rule]]
+id = "log.vivado-no-clock"
+severity = "error"
+pattern = 'There are [1-9]\d* register/latch pins with no clock'
+criterion = "Every clock is declared"
+source = "rules/generic/timing-closure-basics.md (Every clock must be declared) and rules/oem/amd_vivado/timing_constraints.md"
+advice = "create_clock on the primary clock port; create_generated_clock for a clock the tool cannot trace"
+
+[[rule]]
+id = "log.vivado-no-constraints"
+severity = "error"
+pattern = '\[Timing 38-313\]|There are no user specified timing constraints'
+criterion = "The design has timing constraints"
+source = "rules/generic/timing-closure-basics.md (Constraints are the contract)"
+
+[[rule]]
+id = "log.vivado-unconstrained-io"
+severity = "error"
+pattern = '\[DRC (UCIO-1|NSTD-1)\]'
+criterion = "Every port has a package pin and an I/O standard"
+source = "rules/oem/amd_vivado/timing_constraints.md (PACKAGE_PIN/IOSTANDARD per port before the run) and rules/generic/io-constraints.md"
+advice = "run checks/constraints.py with the port list; it names the ports"
+
+[[rule]]
+id = "log.vivado-error"
+severity = "error"
+fallback = true
+ignore_case = false
+pattern = '^ERROR:'
+criterion = "No tool errors"
+source = "rules/oem/amd_vivado/toolchain_gotchas.md"
+
+[[rule]]
+id = "log.vivado-critical-warning"
+severity = "warning"
+fallback = true
+ignore_case = false
+pattern = '^CRITICAL WARNING:'
+criterion = "Every critical warning is classified"
+source = "rules/generic/timing-closure-basics.md (a gate must require positive evidence)"
+advice = "unclassified critical warning: add a rule for it (generic, oem or project table) or fix it"

@@ -1,0 +1,38 @@
+# Tier 3 (chip family): Kintex UltraScale I/O bank types and family-only I/O standards.
+# Read by checks/constraints.py when a bank table says family = "amd/kintex_ultrascale".
+# Prose: rules/generic/io-constraints.md and device_notes.md ("I/O banks") in this folder.
+#
+# Status: reference, from AMD UG571 (UltraScale Architecture SelectIO Resources): high-performance (HP) banks
+# take VCCO up to 1.8 V, high-range (HR) banks 1.2 V to 3.3 V; LVDS is the HP-bank LVDS standard and LVDS_25
+# the HR-bank one. Not yet confirmed on a build in this framework. Which banks of YOUR part are HP or HR is a
+# part/package fact: read it from the tool (get_iobanks / package pin report) into the application's bank table.
+schema = "fpga-framework.io-banks/1"
+family = "amd/kintex_ultrascale"
+
+[bank_type.HP]
+vcco_min = 1.0
+vcco_max = 1.8
+
+[bank_type.HR]
+vcco_min = 1.2
+vcco_max = 3.3
+
+[standard.LVDS]
+vcco = [1.8]
+differential = true
+bank_types = ["HP"]
+
+[standard.LVDS_25]
+bank_types = ["HR"]
+
+[standard.LVCMOS33]
+bank_types = ["HR"]
+
+[standard.LVCMOS25]
+bank_types = ["HR"]
+
+[standard.LVTTL]
+bank_types = ["HR"]
+
+[standard.TMDS_33]
+bank_types = ["HR"]

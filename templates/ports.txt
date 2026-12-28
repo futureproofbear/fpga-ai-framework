@@ -1,0 +1,6 @@
+# Top-level ports of the design: name [in|out|inout] [clock]. Buses as name[msb:lsb].
+# Ports marked `clock` must have a create_clock in the constraints.
+sys_clk   in   clock
+led[3:0]  out
+uart_tx   out
+uart_rx   in

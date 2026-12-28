@@ -1,0 +1,68 @@
+# Tier 1 (generic): log lines that are design errors on any toolchain. Read by checks/logscan.py.
+# Each rule cites the prose rule it enforces (`source`). Patterns match message TEXT, not one vendor's message
+# number, so they hold across synthesis tools; Verilator lint ids (%Warning-LATCH ...) are vendor-neutral.
+# Narrower tables (rules/oem/..., the application's own table) are consulted first and may override an id.
+schema = "fpga-framework.log-rules/1"
+
+[[rule]]
+id = "log.latch-inferred"
+severity = "error"
+waivable = false
+pattern = 'inferring latch|\blatch (was )?(inferred|generated)|%Warning-LATCH'
+criterion = "No inferred latches"
+source = "rules/generic/hdl-style.md (Synthesis/simulation agreement: treat any latch-inference warning as an error)"
+advice = "assign every output on every path of the combinational process (default assignment first)"
+
+[[rule]]
+id = "log.multi-driven"
+severity = "error"
+waivable = false
+pattern = 'multi-driven|multiple drivers|%Warning-MULTIDRIVEN'
+criterion = "No signal driven from two processes"
+source = "rules/generic/hdl-style.md (Do not drive a signal from two processes)"
+advice = "drive the signal from one process only"
+
+[[rule]]
+id = "log.combinational-loop"
+severity = "error"
+pattern = 'combinatorial loop|combinational loop|found timing loop'
+criterion = "No combinational loops"
+source = "rules/generic/hdl-style.md (Interfaces and handshakes: valid must not depend combinationally on ready)"
+advice = "break the loop with a register; check valid/ready dependencies across module boundaries"
+
+[[rule]]
+id = "log.blocking-nonblocking-mix"
+severity = "error"
+pattern = '%(Warning|Error)-BLKANDNBLK|mix(ed|ing)? (of )?blocking and non-?blocking'
+criterion = "Blocking and non-blocking assignments are not mixed on one signal"
+source = "rules/generic/hdl-style.md (Never mix blocking and non-blocking assignments to the same signal)"
+
+[[rule]]
+id = "log.memory-init-missing"
+severity = "error"
+pattern = '\$readmem\w*.*(could not|cannot|unable to|failed to) (open|find|read)|could not open \$readmem|\$readmem\w*.*not found'
+criterion = "Memory initialisation files are found"
+source = "rules/oem/amd_vivado/toolchain_gotchas.md ($readmemh: a missing file folds the datapath away) and rules/generic/measurement-validity.md"
+advice = "fix the include path; a near-zero resource report for a real datapath is this, not an efficient design"
+
+[[rule]]
+id = "log.lint-circular"
+severity = "warning"
+pattern = '%Warning-UNOPTFLAT'
+criterion = "No circular combinational logic"
+source = "rules/generic/hdl-style.md"
+advice = "often a real loop; sometimes a vector Verilator cannot split; check before waiving"
+
+[[rule]]
+id = "log.case-incomplete"
+severity = "warning"
+pattern = '%Warning-CASEINCOMPLETE'
+criterion = "Every case statement has a default/recovery path"
+source = "rules/generic/hdl-style.md (State machines: every state machine needs a defined default/recovery path)"
+
+[[rule]]
+id = "log.width-mismatch"
+severity = "warning"
+pattern = '%Warning-WIDTH'
+criterion = "Explicit widths; no silent extension or truncation"
+source = "rules/generic/hdl-style.md (Prefer explicit width on every literal and every port connection)"

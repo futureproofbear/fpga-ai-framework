@@ -1,0 +1,6 @@
+id = "bank-voltage-conflict"
+origin = "rules/generic/io-constraints.md (I/O standard vs bank VCCO); rules/target/amd/kintex_ultrascale/io_banks.toml"
+description = "LVCMOS33 on a 1.8 V HP bank: the standard needs 3.3 V VCCO and HR banks only"
+run = "python -I ../../../checks/constraints.py --constraints top.xdc --banks banks.toml --ports ports.txt --violations {violations}"
+expect_exit = 1
+expect_violations = ["constraints.iostandard-vcco-mismatch", "constraints.iostandard-bank-type"]
